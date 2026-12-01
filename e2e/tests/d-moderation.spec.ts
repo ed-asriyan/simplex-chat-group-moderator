@@ -283,7 +283,7 @@ test('the chat with admins does not count toward the author\'s rate limit', asyn
   await s.owner.hearsNothing(4000);
   const item = await s.member.post(s.memberGroup, 'c');
   expect(await s.member.seesInGroup()).toEqual({ kind: 'deleted', itemIds: [item] });
-  expect(await s.owner.message()).toBe(notice('moderated the message', 'c', ['author sent 3 messages in 1 min']));
+  expect(await s.owner.message()).toBe(notice(s.member, 'moderated the message', 'c', ['author sent 3 messages in 1 min']));
 });
 
 // US-D7
@@ -298,7 +298,7 @@ test('the chat with admins does not count toward the group\'s rate limit', async
   await s.owner.hearsNothing(4000);
   const item = await s.member.post(s.memberGroup, 'c');
   expect(await s.member.seesInGroup()).toEqual({ kind: 'deleted', itemIds: [item] });
-  expect(await s.owner.message()).toBe(notice('moderated the message', 'c', ['group received 3 messages in 1 min']));
+  expect(await s.owner.message()).toBe(notice(s.member, 'moderated the message', 'c', ['group received 3 messages in 1 min']));
 });
 
 // ---- When someone joins ----
