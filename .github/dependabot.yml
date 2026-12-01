@@ -39,3 +39,9 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-patch"
+
+  # The method's skills, the aidlc repository at .claude/skills: a pull request when it changes.
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "daily"

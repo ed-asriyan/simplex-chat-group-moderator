@@ -3004,7 +3004,7 @@ fn kicking() -> Vec<JoinAction> {
     vec![JoinAction::try_from(kick()).unwrap()]
 }
 
-// US-D6, US-E31
+// US-D6, US-D6b, US-E31b
 #[tokio::test]
 async fn test_a_join_is_checked_against_the_rules_for_joins() {
     let rules = vec![join_rule(vec![kick()], Some(name_words("casino")))];
@@ -3192,7 +3192,7 @@ async fn test_a_message_checks_only_message_rules_and_a_join_only_join_rules() {
     assert!(on_join(&rules, &joining("Bob")).await.is_some());
 }
 
-// US-E31: a name is the display name and the full name.
+// US-E31b: a name is the display name and the full name.
 #[tokio::test]
 async fn test_a_name_is_the_display_name_and_the_full_name() {
     let rules = vec![join_rule(vec![kick()], Some(name_words("casino")))];
@@ -3210,7 +3210,7 @@ async fn test_a_name_is_the_display_name_and_the_full_name() {
     assert!(on_join(&rules, &joining("Bob")).await.is_none());
 }
 
-// US-E31: a word is found as a whole word, however it is disguised, as in a message.
+// US-E31b: a word is found as a whole word, however it is disguised, as in a message.
 #[tokio::test]
 async fn test_a_word_in_a_name_is_found_as_in_a_message() {
     let rules = vec![join_rule(vec![kick()], Some(name_words("ass")))];
@@ -3220,7 +3220,7 @@ async fn test_a_word_in_a_name_is_found_as_in_a_message() {
     assert!(on_join(&caps, &joining("FREE CASINO")).await.is_some());
 }
 
-// US-E31: in a rule for messages the condition reads the author's name.
+// US-E31c: in a rule for messages the condition reads the author's name.
 #[tokio::test]
 async fn test_a_message_rule_reads_the_authors_name() {
     let rules = vec![message_rule(
@@ -3240,7 +3240,7 @@ async fn test_a_message_rule_reads_the_authors_name() {
     assert_eq!(hit.reasons[0].reason, "name contains word: 'casino'");
 }
 
-// US-E32
+// US-E32b
 #[tokio::test]
 async fn test_a_link_in_a_name_outside_the_list_matches() {
     let rules = vec![join_rule(
@@ -3259,7 +3259,7 @@ async fn test_a_link_in_a_name_outside_the_list_matches() {
     assert!(on_join(&rules, &joining("Bob")).await.is_none());
 }
 
-// US-E32: with an empty list, any link matches.
+// US-E32c: with an empty list, any link matches.
 #[tokio::test]
 async fn test_with_an_empty_list_any_link_in_a_name_matches() {
     let rules = vec![join_rule(vec![kick()], Some(name_links_outside(&[])))];
@@ -3271,7 +3271,7 @@ async fn test_with_an_empty_list_any_link_in_a_name_matches() {
     assert!(on_join(&rules, &joining("Bob")).await.is_none());
 }
 
-// US-E31, US-E32: in a message rule the link condition reads the author's name,
+// US-E31c, US-E32b: in a message rule the link condition reads the author's name,
 // and the message's own text is not read.
 #[tokio::test]
 async fn test_a_message_rule_reads_links_in_the_authors_name_not_in_the_message() {

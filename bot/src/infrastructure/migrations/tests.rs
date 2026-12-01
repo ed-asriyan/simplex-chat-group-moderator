@@ -920,8 +920,8 @@ const SCHEMA_END: &str = "```\n<!-- schema:end -->";
 async fn the_design_shows_the_schema_the_migrations_produce() {
     let conn = crate::infrastructure::test_db::test_db().await;
     let actual = schema(&conn.lock().expect("lock"));
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/design.md");
-    let design = std::fs::read_to_string(path).expect("docs/design.md");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../design/README.md");
+    let design = std::fs::read_to_string(path).expect("design/README.md");
     let begin = design
         .find(SCHEMA_BEGIN)
         .expect("the schema's begin marker")
@@ -929,12 +929,12 @@ async fn the_design_shows_the_schema_the_migrations_produce() {
     let end = design.find(SCHEMA_END).expect("the schema's end marker");
     if std::env::var_os("UPDATE_SCHEMA").is_some() {
         let updated = format!("{}{actual}{}", &design[..begin], &design[end..]);
-        std::fs::write(path, updated).expect("write docs/design.md");
+        std::fs::write(path, updated).expect("write design/README.md");
         return;
     }
     assert!(
         design[begin..end] == actual,
-        "docs/design.md *Schema* is not the schema the migrations produce: \
+        "design/README.md *Schema* is not the schema the migrations produce: \
          run `UPDATE_SCHEMA=1 cargo test schema`"
     );
 }
