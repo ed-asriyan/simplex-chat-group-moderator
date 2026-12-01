@@ -16,7 +16,7 @@ async function actionEditor(page: import('@playwright/test').Page, title: string
   await looks(page, `action-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 }
 
-// US-F1
+// US-F1, US-F1b
 test('moderate the message', async ({ page }) => {
   await actionEditor(page, 'Moderate the message');
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
@@ -37,7 +37,7 @@ test('moderate the message', async ({ page }) => {
   expect(await s.owner.message()).toBe(notice(s.member, 'moderated the message', 'spam', ["contains word: 'spam'"]));
 });
 
-// US-F2
+// US-F2, US-F2b, US-F2c, US-F2d
 test('set the member as observer, for a while or for good', async ({ page }) => {
   await actionEditor(page, 'Set the member as observer');
   const field = page.getByRole('spinbutton', { name: 'Restore them to member after (minutes)' });
@@ -60,7 +60,7 @@ test('set the member as observer, for a while or for good', async ({ page }) => 
   await s.member.seesNothing(90_000);
 });
 
-// US-F3
+// US-F3, US-F3b, US-F3c
 test('kick the member, with or without their history', async ({ page }) => {
   await actionEditor(page, 'Kick the member');
   await expect(page.getByRole('checkbox', { name: 'Also delete every message the member has ever sent in this group' })).not.toBeChecked();
@@ -82,7 +82,7 @@ test('kick the member, with or without their history', async ({ page }) => {
     .toEqual(expect.arrayContaining([{ text: 'an earlier message', deleted: true }, { text: 'kick me', deleted: true }]));
 });
 
-// US-F4
+// US-F4, US-F4b
 test('overlapping actions are done once, in order', async () => {
   // A longer observer time covers a shorter one; the rest run observer, moderate, kick.
   const s = await scene(rules(
@@ -107,7 +107,7 @@ test('overlapping actions are done once, in order', async () => {
   expect(saved.rules[0].actions).toEqual([{ type: 'SetAuthorObserver', duration_minutes: 30 }, { type: 'ModerateMessage' }]);
 });
 
-// US-F2
+// US-F2b, US-F2c
 test('the member who joined is made an observer, and restored', async () => {
   const s = await scene(rules(joinRule(undefined, [{ type: 'SetAuthorObserver', duration_minutes: 1 }], 'Quarantine newcomers')), 'admin');
   const dave = await Person.create('Dave');
@@ -118,7 +118,7 @@ test('the member who joined is made an observer, and restored', async () => {
   expect(await dave.seesInGroup(120_000)).toEqual({ kind: 'role', role: 'member' });
 });
 
-// US-F3
+// US-F3b, US-F3c
 test('the member who joined is kicked, with their history or without', async () => {
   const s = await scene(rules(joinRule({ type: 'MemberNameContainsWords', keywords: ['casino'] }, [{ type: 'KickAuthor', delete_all_messages: true }], 'Spam names')));
   const bot = await Person.create('Free Casino Bonus');
@@ -298,7 +298,7 @@ test('a message that cannot reach the member: the rule\'s other actions are carr
   await s.member.seesNothing(3000);
 });
 
-// US-F4
+// US-F4, US-F4b
 test('a private message to the member covers another, and a configuration saved keeps the first, in front', async () => {
   const s = await scene(rules(rule(SPAM, [
     { type: 'ModerateMessage' }, message('First.'), { type: 'SetAuthorObserver', duration_minutes: 5 }, message('Second.'),

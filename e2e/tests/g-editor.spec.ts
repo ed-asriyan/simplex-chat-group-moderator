@@ -111,7 +111,7 @@ test('an empty section says what that means', async ({ page }) => {
   await looks(page, 'overview-empty');
 });
 
-// US-G1
+// US-G1b
 test('a link without a group name shows the group by its number', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED), '7', null));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Group 7');
@@ -125,7 +125,7 @@ test('the overview menu holds Edit all with AI, Import JSON and Export JSON', as
   await looks(page, 'overview-menu');
 });
 
-// US-G1
+// US-G29
 test('a rule of a type the editor does not know is kept as it is', async ({ page }) => {
   const unknown = named('From the future', 'message_posted', { type: 'FutureType', level: 3 }, MODERATE);
   await open(page, editorUrl(rules(unknown, BANNED)));
@@ -140,7 +140,7 @@ test('a rule of a type the editor does not know is kept as it is', async ({ page
   expect((await savedConfig(page)).rules[0]).toEqual(unknown);
 });
 
-// US-G1
+// US-G1c
 test('a link whose settings cannot be read opens the editor empty, with a note', async ({ page }) => {
   await open(page, `${EDITOR}/#bot_id=7&config=garbage`);
   await expect(page.getByText('The settings in this link could not be read. Starting from scratch.')).toBeVisible();
@@ -183,7 +183,7 @@ test('a rule opens on its own page, with its way back', async ({ page }) => {
   await expect(nameField(page)).toHaveAttribute('placeholder', 'IF author sent at least 5 messages in 1 min THEN 🚪 kick');
 });
 
-// US-G3
+// US-G3, US-G30, US-G31
 test('a field shows its default and limits, and what it is for in a sentence, with More for the rest', async ({ page }) => {
   await open(page, editorUrl(rules(NEWCOMERS)));
   await openRule(page, 'Links from newcomers');
@@ -221,7 +221,7 @@ test("a condition's menu holds its changes, and an action's holds Change type an
   await expect(page.getByRole('menuitem')).toHaveText(['Change type…', 'Delete']);
 });
 
-// US-G3
+// US-G3, US-G22, US-G23
 test('Add condition lists the types the trigger takes, in tabs and with a search', async ({ page }) => {
   await open(page, editorUrl(rules(FLOOD, SPAM_NAMES)));
   await openRule(page, 'Flood');
@@ -261,7 +261,7 @@ test('a rule for when someone joins can have no condition', async ({ page }) => 
   await looks(page, 'join-rule-no-condition');
 });
 
-// US-G3
+// US-G3, US-G21
 test('When moves the rule to the other section, and what does not work there is marked', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS, SPAM_NAMES)));
   await openRule(page, 'Banned words');
@@ -278,7 +278,7 @@ test('When moves the rule to the other section, and what does not work there is 
   await expect(page.getByText("Doesn't work with this trigger", { exact: true })).toHaveCount(0);
 });
 
-// US-G3
+// US-G3, US-G24, US-G25
 test('a rule is duplicated, and deleted', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await openRule(page, 'Banned words');
@@ -294,7 +294,7 @@ test('a rule is duplicated, and deleted', async ({ page }) => {
   expect(await order(page, MESSAGES)).toEqual(['Banned words', 'Links from newcomers']);
 });
 
-// US-G3
+// US-G3, US-G26, US-G26b, US-G27, US-G28, US-G28b
 test('a list is edited entry by entry, filtered, or as text', async ({ page }) => {
   await open(page, editorUrl(rules(named('Empty', 'message_posted', msg([]), MODERATE), named('Long', 'message_posted', msg(words(150)), MODERATE))));
   await openRule(page, 'Empty');
@@ -322,7 +322,7 @@ test('a list is edited entry by entry, filtered, or as text', async ({ page }) =
   await expect(add).toBeVisible();
 });
 
-// US-G4
+// US-G4, US-G4b
 test('changing a type keeps what both types have, and a composite unwraps', async ({ page }) => {
   const nested = named('Nested', 'message_posted', {
     type: 'Any',
@@ -376,7 +376,7 @@ test('an action changes its type too', async ({ page }) => {
   expect((await savedConfig(page)).rules[0].actions[0].type).toBe('KickAuthor');
 });
 
-// US-G5
+// US-G5, US-G5b
 test('the editor warns past the limits, and marks a covered action', async ({ page }) => {
   const tree = (nots: number, leaves: number): unknown =>
     nots === 0 ? { type: 'All', conditions: Array.from({ length: leaves }, (_, i) => msg([`w${i}`])) } : { type: 'Not', condition: tree(nots - 1, leaves) };
@@ -431,7 +431,7 @@ test('on the overview every change can be undone and redone', async ({ page }) =
   await expect(flood).not.toBeChecked();
 });
 
-// US-G6
+// US-G6b
 test("on a rule's page Undo goes through what was changed there, and no rule that is not on the screen", async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await openRule(page, 'Banned words');
@@ -502,7 +502,7 @@ test('a rule that moved shows its old place', async ({ page }) => {
   await looks(page, 'apply-moved');
 });
 
-// US-G7
+// US-G7b
 test('a rule whose When changed shows under its new section, with its old one', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await openRule(page, 'Banned words');
@@ -529,7 +529,7 @@ test('a list that lost entries is shown, and a deleted rule is removed', async (
   await looks(page, 'apply-lost-entries');
 });
 
-// US-G7
+// US-G7c
 test('with no change, the dialog says so', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED)));
   const dialog = await applyDialog(page);
@@ -537,7 +537,7 @@ test('with no change, the dialog says so', async ({ page }) => {
   await looks(page, 'apply-no-change');
 });
 
-// US-G7
+// US-G7d
 test('an incomplete rule cannot be sent: the dialog says what it lacks and offers its page', async ({ page }) => {
   await emptyEditor(page);
   await newRule(page);
@@ -561,7 +561,7 @@ test('an incomplete rule cannot be sent: the dialog says what it lacks and offer
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('New rule');
 });
 
-// US-G7
+// US-G7e, US-G7f
 test('Apply warns when the link nears what one message carries', async ({ page }) => {
   // Words that do not compress: 1,100 of them make a link of about 11,700 bytes, 1,700 one of about 17,700.
   const word = (i: number) => {
@@ -607,14 +607,14 @@ test('the copied link, sent to the bot, saves the changes', async ({ page }) => 
   await expect(await applyDialog(page)).toContainText('Nothing has changed since you opened this page.');
 });
 
-// US-G8
+// US-G8b
 test('a link without a group name is copied as the settings for the group by its number', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED), '7', null));
   await savedConfig(page);
   expect(await clipboard(page)).toMatch(new RegExp(`^\\[Settings for group 7\\]\\(${EDITOR.replace(/[.]/g, '\\.')}/?#bot_id=7&config=\\S+\\)$`));
 });
 
-// US-G8
+// US-G8c
 test('the editor says so when it cannot copy', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')), readText: () => Promise.reject(new Error('denied')) } });
@@ -639,7 +639,7 @@ async function editAll(page: Page) {
   await choose(page, 'Edit all with AI').click();
 }
 
-// US-G9
+// US-G9, US-G9b, US-G9c, US-G9d, US-G9e, US-G9f, US-G9g, US-G9h
 test('Edit all with AI: copy the prompt, paste the answer', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await editAll(page);
@@ -685,7 +685,7 @@ test('Edit all with AI: copy the prompt, paste the answer', async ({ page }) => 
   await expect(page.getByText('You have edited the settings since. Use Undo in the header to step back.')).toBeVisible();
 });
 
-// US-G10
+// US-G10, US-G10b, US-G10c, US-G10d
 test('Edit with AI: long lists and keys stay out of the prompt', async ({ page }) => {
   const key = 'sk-or-v1-secret-a1b2';
   const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0, max_attempts: 3, retry_delay_seconds: 1 };
@@ -729,7 +729,7 @@ test('a long list stays out of a rule prompt too', async ({ page }) => {
   expect(await clipboard(page)).toContain('<<KEEP LIST 1: 150 ENTRIES>>');
 });
 
-// US-G11
+// US-G11, US-G11b, US-G11c, US-G11d, US-G11e, US-G11f, US-G11g, US-G11h
 test('import and export JSON, from the overview menu', async ({ page }) => {
   const key = 'sk-or-v1-secret-a1b2';
   const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0, max_attempts: 3, retry_delay_seconds: 1 };
@@ -780,7 +780,7 @@ test('import and export JSON, from the overview menu', async ({ page }) => {
 // The order of the rules, and turning one off
 // ---------------------------------------------------------------------------
 
-// US-G12
+// US-G12b
 test("a rule moves from its ⋯ menu: Move up and Move down, none where there is nowhere to go", async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS, FLOOD, SPAM_NAMES)));
   await menuOf(page, 'Banned words').click();
@@ -823,7 +823,7 @@ test('a rule moves by its handle, with the arrow keys and by dragging', async ({
   expect(await order(page, MESSAGES)).toEqual(['Banned words', 'Links from newcomers', 'Flood']);
 });
 
-// US-G12
+// US-G12c
 test("the ⋯ menu's Delete removes the rule, as a change that can be undone", async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, FLOOD)));
   await menuOf(page, 'Flood').click();
@@ -869,7 +869,7 @@ test("a rule's page has Actions and Notifications, each On or Off, with one line
   await expect(stateLine(page)).toHaveCount(1);
 });
 
-// US-G13
+// US-G13b
 test('while Actions is off, Then says its actions are not carried out and shows them dimmed', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED)));
   await openRule(page, 'Banned words');
@@ -887,7 +887,7 @@ test('while Actions is off, Then says its actions are not carried out and shows 
   await expect(page.getByText(NOT_CARRIED_OUT)).toHaveCount(0);
 });
 
-// US-G13, US-G1
+// US-G13, US-G13c, US-G13e, US-G1
 test('a rule is turned off with its switch, or in its menu, and turned on again', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, FLOOD)));
   const flood = page.getByRole('switch', { name: 'Flood', exact: true });
@@ -914,7 +914,7 @@ test('a rule is turned off with its switch, or in its menu, and turned on again'
   await expect(flood).toBeChecked();
 });
 
-// US-G13, US-D4
+// US-G13, US-G13d, US-D4
 test('a rule with Actions off is sent, kept by the bot, and only tells what it would do', async ({ page }) => {
   const s = await scene(rules(named('Banned words', 'message_posted', msg(['spam']), MODERATE)));
   await open(page, await currentLink(s));
@@ -937,7 +937,7 @@ test('a rule with Actions off is sent, kept by the bot, and only tells what it w
   await expect(row(page, 'Banned words')).toContainText('Notify only');
 });
 
-// US-G19, US-G1
+// US-G19, US-G19b, US-G1
 test('Notifications off marks the rule Silent, or Off when its Actions are off too', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, FLOOD)));
   await openRule(page, 'Banned words');
@@ -958,7 +958,7 @@ test('Notifications off marks the rule Silent, or Off when its Actions are off t
   await expect(row(page, 'Banned words')).toContainText('Notify only');
 });
 
-// US-G19
+// US-G19, US-G19c
 test('a rule with Notifications off is sent, kept by the bot, and acts without telling', async ({ page }) => {
   const s = await scene(rules(named('Banned words', 'message_posted', msg(['spam']), MODERATE)));
   await open(page, await currentLink(s));
@@ -1017,7 +1017,7 @@ test('+ Add rule opens the New rule page, with three ways to start, and nothing 
   expect(await order(page, JOINS)).toEqual([]);
 });
 
-// US-G14
+// US-G14, US-G14b
 test('Build it myself adds a rule with nothing in it, which is incomplete until it has what the bot needs', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED)));
   await newRule(page);
@@ -1044,7 +1044,7 @@ test('Build it myself adds a rule with nothing in it, which is incomplete until 
   await expect(page.getByText('Incomplete', { exact: true })).toHaveCount(0);
 });
 
-// US-G14
+// US-G14, US-G14c
 test('a rule for when someone joins needs only an action', async ({ page }) => {
   await emptyEditor(page);
   await newRule(page, 'joins');
@@ -1108,7 +1108,7 @@ test('Start from a template opens a sheet with the templates of the trigger', as
   await looks(page, 'templates-sheet-joins');
 });
 
-// US-G15
+// US-G15, US-G15b
 test('a template is added at the end of its section, named after itself, and opens its page', async ({ page }) => {
   await emptyEditor(page);
   const take = async (trigger: 'messages' | 'joins', title: string, name = templateName(title)) => {
@@ -1177,7 +1177,7 @@ test('a template is added at the end of its section, named after itself, and ope
   expect(await order(page, JOINS)).toEqual([]);
 });
 
-// US-G16
+// US-G16, US-G16b, US-G16c, US-G16d, US-G16e, US-G16f, US-G16g, US-G16h
 test('Create with AI: describe the rule, copy the prompt, paste the answer', async ({ page }) => {
   await emptyEditor(page);
   await newRule(page, 'joins');
@@ -1232,7 +1232,7 @@ test('Create with AI: describe the rule, copy the prompt, paste the answer', asy
   expect(await order(page, JOINS)).toEqual([]);
 });
 
-// US-G16
+// US-G16, US-G16d
 test('Create with AI for messages offers the rule only what the trigger takes, and refuses what does not fit', async ({ page }) => {
   await emptyEditor(page);
   await newRule(page);
@@ -1249,7 +1249,7 @@ test('Create with AI for messages offers the rule only what the trigger takes, a
   await expect(page.getByText('Added “Images”. Press Apply changes when you are ready.')).toBeVisible();
 });
 
-// US-G17
+// US-G17, US-G17b, US-G17c, US-G17d, US-G17e, US-G17f, US-G17g, US-G17h, US-G17i
 test('Edit with AI on a rule: its prompt holds this rule alone, and the answer replaces it and nothing else', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await openRule(page, 'Banned words');
@@ -1342,7 +1342,7 @@ test('the link of the welcome opens a demo group with one rule of each template,
   await looks(page, 'demo');
 });
 
-// US-G18
+// US-G18b
 test('the demo banner is above the New rule page and a rule\'s page too', async ({ page }) => {
   await open(page, EDITOR);
   await newRule(page);
@@ -1366,7 +1366,7 @@ test('the demo works as the editor of a group: a rule can be added, and Apply co
   await expect(undo(page)).toBeVisible();
 });
 
-// US-G18
+// US-G18d
 test('Apply with no change in the demo says there is nothing to send, and has no Copy the link', async ({ page }) => {
   await open(page, EDITOR);
   const dialog = await applyDialog(page);
@@ -1379,7 +1379,7 @@ test('Apply with no change in the demo says there is nothing to send, and has no
   await expect(dialog).toBeHidden();
 });
 
-// US-G18
+// US-G18c
 test('Apply with changes in the demo lists them as for a group, and has no Copy the link', async ({ page }) => {
   await open(page, EDITOR);
   await openRule(page, NAMES_OF(MESSAGE_TEMPLATES)[0]);
@@ -1401,7 +1401,7 @@ test('Apply with changes in the demo lists them as for a group, and has no Copy 
   await expect(dialog).toBeHidden();
 });
 
-// US-G18: a rule that is not finished is refused as for a group (US-G7).
+// US-G18c: a rule that is not finished is refused as for a group (US-G7).
 test('Apply with a rule not finished in the demo names the rule, as for a group', async ({ page }) => {
   await open(page, EDITOR);
   await newRule(page);
@@ -1413,7 +1413,7 @@ test('Apply with a rule not finished in the demo names the rule, as for a group'
   await expect(dialog.getByRole('button', { name: 'Copy the link' })).toHaveCount(0);
 });
 
-// US-G18
+// US-G18e
 test('a link with settings but no bot id opens the demo on those settings', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, SPAM_NAMES), null));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo group');
@@ -1425,7 +1425,7 @@ test('a link with settings but no bot id opens the demo on those settings', asyn
   await expect(page.getByRole('button', { name: 'Apply changes', exact: true })).toBeVisible();
 });
 
-// US-G18
+// US-G18e
 test('a link without a bot id whose settings cannot be read opens the demo, with the note', async ({ page }) => {
   await open(page, `${EDITOR}/#config=garbage`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demo group');
@@ -1447,7 +1447,7 @@ test('a group\'s own link opens no demo', async ({ page }) => {
 
 const EMPTY_MESSAGE = 'Write the private message to the member — the bot takes no rule with it empty.';
 
-// US-G20
+// US-G20, US-G20b, US-G20c, US-G20d
 test('a rule whose private message to the member is empty is not finished until it is written', async ({ page }) => {
   await open(page, editorUrl(rules(named('Warn about casinos', 'message_posted', msg(['casino']), MODERATE))));
   await openRule(page, 'Warn about casinos');

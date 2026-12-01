@@ -16,7 +16,7 @@ fn test_rejects_too_many_words() {
     assert!(err.contains("Too many keywords"), "{err}");
 }
 
-// US-E31
+// US-E31b, US-E31c
 #[test]
 fn test_a_word_of_100_characters_is_accepted_and_one_of_101_is_not() {
     let mut longest = MemberNameContainsWords {
@@ -42,7 +42,7 @@ fn test_words_are_normalized() {
     assert_eq!(condition.keywords, list(&["a", "b"]));
 }
 
-// US-E27–US-E29: what a `Not` around it says when it matches.
+// US-E27–US-E29, US-E27b–US-E29b: what a `Not` around it says when it matches.
 #[test]
 fn test_it_describes_what_it_looks_for() {
     let condition = MemberNameContainsWords {

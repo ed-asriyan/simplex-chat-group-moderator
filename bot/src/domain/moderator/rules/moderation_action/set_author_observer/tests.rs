@@ -75,7 +75,7 @@ async fn test_a_restore_that_cannot_be_kept_is_reported_not_failed() {
     );
 }
 
-// US-F2: the person who joined becomes an observer, and is restored from the time
+// US-F2b, US-F2c: the person who joined becomes an observer, and is restored from the time
 // they joined.
 #[tokio::test]
 async fn test_a_timed_restriction_on_a_join_is_restored_from_the_join() {
@@ -91,7 +91,7 @@ async fn test_a_timed_restriction_on_a_join_is_restored_from_the_join() {
     assert!(report.bookkeeping_error.is_none());
 }
 
-// US-F2: with 0 they stay an observer until the owner changes their role.
+// US-F2d: with 0 they stay an observer until the owner changes their role.
 #[tokio::test]
 async fn test_an_indefinite_restriction_on_a_join_schedules_nothing() {
     let ports = Recorder::default();

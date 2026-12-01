@@ -710,7 +710,7 @@ async fn test_a_rule_whose_actions_are_off_is_marked_in_its_reason_line() {
     );
 }
 
-// US-D4: what was carried out is told first, then what rules with their
+// US-D4, US-D4b: what was carried out is told first, then what rules with their
 // actions off would also have carried out; the reasons of both are in the order
 // of the rules.
 #[tokio::test]
@@ -864,7 +864,7 @@ async fn test_a_notification_says_the_bot_would_send_the_member_a_message() {
     );
 }
 
-// US-D4: what was done, then what would also have been: a message the bot would
+// US-D4, US-D4b: what was done, then what would also have been: a message the bot would
 // send reads like any other action it would carry out.
 #[tokio::test]
 async fn test_a_message_the_bot_would_also_send_follows_what_it_did() {
