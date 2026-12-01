@@ -35,7 +35,7 @@ COPY bot/src/ src/
 
 FROM dev AS test
 # A test checks the schema in the design document against the migrations.
-COPY docs/design.md /app/docs/design.md
+COPY design/README.md /app/design/README.md
 CMD cargo test --release
 
 FROM dev AS builder

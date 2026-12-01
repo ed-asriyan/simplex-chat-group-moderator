@@ -1,5 +1,5 @@
 # Design
-How the bot and its web editor are built: the architectural approach and the rules it sets, the components and what each is responsible for, and where code goes. What they do is in [`user-stories.md`](user-stories.md); the interface of each bounded context is its ports, in code, and the database schema is *Schema* below. This is a living document: it describes the current design only.
+How the bot and its web editor are built: the architectural approach and the rules it sets, the components and what each is responsible for, and where code goes. What they do is in [`stories/README.md`](../stories/README.md); the interface of each bounded context is its ports, in code, and the database schema is *Schema* below. This is a living document: it describes the current design only.
 
 ## Overview
 A moderation bot for [SimpleX Chat](https://simplex.chat) groups, written in Rust (the crate is `bot/`), and a static web editor for its rules (`webeditor/`, published to GitHub Pages). An owner talks to the bot in direct messages; the bot moderates the groups it has joined. A group's whole configuration — its rules, each with its two switches — travels between the bot and the editor as one JSON object compressed into the hash of an editor link, because SimpleX carries only text.
