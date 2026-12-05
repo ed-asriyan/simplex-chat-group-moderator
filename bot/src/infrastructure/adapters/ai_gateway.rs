@@ -448,8 +448,16 @@ impl OpenAi for AiGateway {
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
-        let _ = (text, retry);
-        todo!()
+        let Some(api_key) = self.openai_key.as_deref() else {
+            return Err("the bot has no OpenAI key set up".into());
+        };
+        let call = Call::Moderate {
+            text: text.to_string(),
+        };
+        match self.ask(api_key, call, retry).await? {
+            Answer::Moderation(raw) => Ok(translate(raw)),
+            Answer::Verdict(_) => Err("OpenAI answered a moderation call with a verdict".into()),
+        }
     }
 }
 
