@@ -1,5 +1,6 @@
-//! `FlaggedByOmniModeration`: OpenAI's moderation model, asked with the
-//! owner's own key, trips one of the owner's per-category triggers.
+//! `FlaggedByOmniModeration`: OpenAI's moderation model, asked with the key
+//! of the bot's operator, trips one of the owner's per-category triggers
+//! (US-E25).
 
 mod filter;
 
@@ -16,16 +17,15 @@ use serde::{Deserialize, Serialize};
 
 const TITLE: &str = "Flagged by OpenAI Omni";
 
-/// OpenAI's moderation model, asked with the owner's own `api_key`, trips
-/// at least one of the owner's per-category `triggers`. Sends the message
-/// text to OpenAI; a message with no text is never sent and never matches.
+/// OpenAI's moderation model, asked with the operator's key — the owner
+/// enters none, and the condition carries none — trips at least one of the
+/// owner's per-category `triggers`. Sends the message text to OpenAI, tried as
+/// [`ApiRetry::STANDARD`] says; a message with no text is never sent and never
+/// matches, and neither is one when the operator has set up no key.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FlaggedByOmniModeration {
-    pub api_key: String,
     #[serde(flatten)]
     pub triggers: OpenAiCategoryTriggers,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
 }
 
 impl Condition for FlaggedByOmniModeration {

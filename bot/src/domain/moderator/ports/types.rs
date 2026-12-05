@@ -170,8 +170,7 @@ pub struct ScheduledMemberRestore {
     pub execute_at: DateTime<Utc>,
 }
 
-/// What the provider — OpenAI or OpenRouter — said about an API key an owner
-/// is saving.
+/// What OpenRouter said about an API key an owner is saving (US-C4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyCheck {
     /// The key can make the request the condition will make.
@@ -179,13 +178,11 @@ pub enum KeyCheck {
     /// The provider does not know the key (401): mistyped, revoked or
     /// disabled.
     Rejected,
-    /// The key exists but may not make that request (403): an OpenAI key
-    /// without the Moderations permission, or an OpenRouter key whose
-    /// guardrail does not allow the model.
+    /// The key exists but may not make that request (403): an OpenRouter key
+    /// whose guardrail does not allow the model.
     Forbidden,
-    /// The account behind the key cannot pay (OpenAI: 429
-    /// `insufficient_quota`; OpenRouter: 402, or the key's own credit limit is
-    /// spent). Retrying does not help.
+    /// The account behind the key cannot pay (402, or the key's own credit
+    /// limit is spent). Retrying does not help.
     QuotaExceeded,
     /// The model cannot be asked this way (400/404): a model the provider
     /// retired, or one that has no endpoint left taking the request.
@@ -226,33 +223,22 @@ pub struct InstructionContextMessage {
 /// How hard a condition tries its provider — OpenAI or OpenRouter — before
 /// reading a failure as "no verdict": `max_attempts` calls in all (1 means no
 /// retry), `retry_delay_seconds` apart. Only a failure that can pass — the
-/// provider's trouble, a timeout, rate limiting — is tried again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// provider's trouble, a timeout, rate limiting — is tried again. No owner
+/// sets it: the conditions call with [`ApiRetry::STANDARD`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ApiRetry {
-    #[serde(default = "default_max_attempts")]
     pub max_attempts: u32,
-    #[serde(default = "default_retry_delay_seconds")]
     pub retry_delay_seconds: u32,
 }
 
-fn default_max_attempts() -> u32 {
-    3
-}
-
-fn default_retry_delay_seconds() -> u32 {
-    1
-}
-
-impl Default for ApiRetry {
-    fn default() -> Self {
-        Self {
-            max_attempts: default_max_attempts(),
-            retry_delay_seconds: default_retry_delay_seconds(),
-        }
-    }
-}
-
 impl ApiRetry {
+    /// What every AI condition does (US-E25, US-E26): up to 3 calls, 5 seconds
+    /// apart.
+    pub const STANDARD: Self = Self {
+        max_attempts: 3,
+        retry_delay_seconds: 5,
+    };
+
     /// One call, never repeated.
     pub const NONE: Self = Self {
         max_attempts: 1,

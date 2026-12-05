@@ -52,7 +52,8 @@ const MAX_MODEL_REASON_LENGTH: usize = 200;
 /// is what the instruction describes. Sends the message text to OpenRouter
 /// and the provider it routes to, together with up to `context_messages`
 /// of the group's messages that came before it, for the model to read but
-/// not judge; a message with no text is never sent and never matches.
+/// not judge; a message with no text is never sent and never matches. A
+/// failed call is tried as [`ApiRetry::STANDARD`] says (US-E26).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FlaggedByOpenRouterInstruction {
     pub api_key: String,
@@ -60,8 +61,6 @@ pub struct FlaggedByOpenRouterInstruction {
     pub instruction: String,
     #[serde(default)]
     pub context_messages: u32,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
 }
 
 impl Condition for FlaggedByOpenRouterInstruction {
