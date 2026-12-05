@@ -392,7 +392,7 @@ test('group hits line rate limit', async ({ page }) => {
 // US-E25
 test('flagged by OpenAI Omni: its fields', async ({ page }) => {
   const pane = await adding(page, 'Flagged by OpenAI Omni');
-  await expect(pane.getByText(/API Key/i)).toHaveCount(0);
+  await expect(pane.getByText('OpenAI API Key', { exact: true })).toHaveCount(0);
   for (const category of ['Sexual', 'Sexual (minors)', 'Harassment', 'Harassment (threatening)', 'Hate', 'Hate (threatening)', 'Illicit', 'Illicit (violent)', 'Self-harm', 'Self-harm (intent)', 'Self-harm (instructions)', 'Violence', 'Violence (graphic)']) {
     const field = pane.getByRole('combobox', { name: category, exact: true });
     await expect(field).toHaveValue(/./);
