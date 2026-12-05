@@ -121,6 +121,8 @@ pub struct AiGateway {
     jobs: mpsc::UnboundedSender<Job>,
     keys: Arc<Mutex<KeyStates>>,
     config: AiGatewayConfig,
+    /// The bot operator's OpenAI key (US-E25); `None` when none is set up.
+    openai_key: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -276,10 +278,11 @@ enum Refusal {
 impl AiGateway {
     /// The gateway over HTTPS, with its own drivers and the default pacing.
     /// Starts the dispatcher on the current Tokio runtime.
-    pub fn new() -> Result<Self, Err> {
+    pub fn new(openai_key: Option<String>) -> Result<Self, Err> {
         Ok(Self::start(
             Arc::new(HttpOpenAiApi::new(HTTP_TIMEOUT, HTTP_MAX_ATTEMPTS)?),
             Arc::new(HttpOpenRouterApi::new(HTTP_TIMEOUT)?),
+            openai_key,
             AiGatewayConfig::default(),
         ))
     }
@@ -289,6 +292,7 @@ impl AiGateway {
     fn start(
         openai: Arc<dyn OpenAiApi>,
         openrouter: Arc<dyn OpenRouterApi>,
+        openai_key: Option<String>,
         config: AiGatewayConfig,
     ) -> Self {
         let (jobs, receiver) = mpsc::unbounded_channel();
@@ -300,7 +304,12 @@ impl AiGateway {
             keys.clone(),
             config.clone(),
         ));
-        Self { jobs, keys, config }
+        Self {
+            jobs,
+            keys,
+            config,
+            openai_key,
+        }
     }
 
     /// Queue one job and wait for its provider's answer, until `deadline` at
@@ -436,10 +445,12 @@ impl AiGateway {
 impl OpenAi for AiGateway {
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
+        let Some(api_key) = self.openai_key.as_deref() else {
+            return Err("the bot has no OpenAI key set up".into());
+        };
         let call = Call::Moderate {
             text: text.to_string(),
         };
@@ -447,13 +458,6 @@ impl OpenAi for AiGateway {
             Answer::Moderation(raw) => Ok(translate(raw)),
             Answer::Verdict(_) => Err("OpenAI answered a moderation call with a verdict".into()),
         }
-    }
-
-    async fn verify(&self, api_key: &str) -> KeyCheck {
-        let call = || Call::Moderate {
-            text: KEY_CHECK_TEXT.to_string(),
-        };
-        self.check(api_key, call, false).await
     }
 }
 

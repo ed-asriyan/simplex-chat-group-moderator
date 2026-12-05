@@ -3653,13 +3653,9 @@ pub struct UnusedAi;
 
 #[async_trait]
 impl OpenAi for UnusedAi {
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("no key is checked while moderating a message")
-    }
 
     async fn classify(
         &self,
-        _api_key: &str,
         _text: &str,
         _retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
@@ -3695,13 +3691,9 @@ pub struct ScriptedAi {
 
 #[async_trait]
 impl OpenAi for ScriptedAi {
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("no key is checked while moderating a message")
-    }
 
     async fn classify(
         &self,
-        _api_key: &str,
         text: &str,
         _retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
@@ -3749,8 +3741,6 @@ fn app_with_openai_rule(
                 rule: message_rule(
                     vec![ModerationAction::ModerateMessage(ModerateMessage {})],
                     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-                        retry: Default::default(),
-                        api_key: "sk-owner".to_string(),
                         triggers,
                     }),
                 ),
@@ -3867,7 +3857,6 @@ async fn test_a_message_a_model_says_matches_the_instruction_is_deleted() {
                     vec![ModerationAction::ModerateMessage(ModerateMessage {})],
                     ModerationCondition::FlaggedByOpenRouterInstruction(
                         FlaggedByOpenRouterInstruction {
-                            retry: Default::default(),
                             api_key: "sk-owner".to_string(),
                             model: "openai/gpt-4o-mini".to_string(),
                             instruction: "Block crypto ads.".to_string(),
@@ -3918,13 +3907,9 @@ struct SpamModel;
 
 #[async_trait]
 impl OpenAi for SpamModel {
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("no key is checked while moderating a message")
-    }
 
     async fn classify(
         &self,
-        _api_key: &str,
         _text: &str,
         _retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
@@ -3970,7 +3955,6 @@ fn history_app(
                     vec![ModerationAction::ModerateMessage(ModerateMessage {})],
                     ModerationCondition::FlaggedByOpenRouterInstruction(
                         FlaggedByOpenRouterInstruction {
-                            retry: Default::default(),
                             api_key: "sk-owner".to_string(),
                             model: "openai/gpt-4o-mini".to_string(),
                             instruction: "Block spam.".to_string(),

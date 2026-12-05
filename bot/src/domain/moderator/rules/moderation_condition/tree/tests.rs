@@ -264,12 +264,10 @@ fn test_openai_condition_may_sit_anywhere_in_the_tree_even_under_not() {
             ModerationCondition::Not {
                 condition: Box::new(ModerationCondition::FlaggedByOmniModeration(
                     FlaggedByOmniModeration {
-                        api_key: "sk-proj-abc".to_string(),
                         triggers: OpenAiCategoryTriggers {
                             hate: CategoryTrigger::OpenAiDecides,
                             ..Default::default()
                         },
-                        retry: Default::default(),
                     },
                 )),
             },

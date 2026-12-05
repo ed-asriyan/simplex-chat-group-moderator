@@ -733,15 +733,14 @@ async fn test_round_trips_observer_duration() {
 }
 
 // ---------------------------------------------------------------------------
-// FlaggedByOmniModeration
+// FlaggedByOmniModeration: the condition stores its category triggers and
+// nothing else, as the owner enters no key (US-E25).
 // ---------------------------------------------------------------------------
 
 use crate::domain::moderator::ports::{CategoryTrigger, OpenAiCategoryTriggers};
 
-fn openai_condition(api_key: &str) -> ModerationCondition {
+fn openai_condition() -> ModerationCondition {
     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-        retry: Default::default(),
-        api_key: api_key.to_string(),
         triggers: OpenAiCategoryTriggers {
             hate: CategoryTrigger::OpenAiDecides,
             violence: CategoryTrigger::MinScorePercent(80),
@@ -776,7 +775,7 @@ fn count(conn: &Arc<Mutex<Connection>>, table: &str) -> i64 {
 
 #[tokio::test]
 async fn test_round_trips_openai_moderation_condition() {
-    assert_round_trips(2101, openai_condition("sk-proj-abc")).await;
+    assert_round_trips(2101, openai_condition()).await;
 }
 
 #[tokio::test]
@@ -784,8 +783,6 @@ async fn test_round_trips_openai_moderation_condition_with_every_category_on() {
     assert_round_trips(
         2102,
         ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-            retry: Default::default(),
-            api_key: "sk-proj-abc".to_string(),
             triggers: OpenAiCategoryTriggers::all(CategoryTrigger::OpenAiDecides),
         }),
     )
@@ -793,14 +790,18 @@ async fn test_round_trips_openai_moderation_condition_with_every_category_on() {
 }
 
 #[tokio::test]
-async fn test_round_trips_two_openai_conditions_with_different_keys_in_one_tree() {
+async fn test_round_trips_two_openai_conditions_with_different_categories_in_one_tree() {
     assert_round_trips(
         2103,
         ModerationCondition::Any {
             conditions: vec![
-                openai_condition("sk-one"),
+                openai_condition(),
                 ModerationCondition::Not {
-                    condition: Box::new(openai_condition("sk-two")),
+                    condition: Box::new(ModerationCondition::FlaggedByOmniModeration(
+                        FlaggedByOmniModeration {
+                            triggers: OpenAiCategoryTriggers::all(CategoryTrigger::OpenAiDecides),
+                        },
+                    )),
                 },
             ],
         },
@@ -815,22 +816,13 @@ async fn test_openai_categories_store_one_row_per_category_that_is_not_off() {
         &group_id,
         &[message_rule(
             vec![ModerationAction::ModerateMessage(ModerateMessage {})],
-            openai_condition("sk-proj-abc"),
+            openai_condition(),
         )],
     )
     .await
     .unwrap();
 
     let guard = conn.lock().unwrap();
-    let api_key: String = guard
-        .query_row(
-            "SELECT api_key FROM moderation_condition__flagged_by_omni_moderation",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(api_key, "sk-proj-abc");
-
     let mut stmt = guard
         .prepare(
             "SELECT category, min_score_percent
@@ -860,15 +852,11 @@ async fn test_openai_rows_go_with_replaced_rules_and_with_the_group() {
     let (conn, repo, group_id) = openai_repo(2105).await;
     let with_openai = [message_rule(
         vec![ModerationAction::ModerateMessage(ModerateMessage {})],
-        openai_condition("sk-proj-abc"),
+        openai_condition(),
     )];
 
     repo.set_group_rules(&group_id, &with_openai).await.unwrap();
     repo.set_group_rules(&group_id, &with_openai).await.unwrap();
-    assert_eq!(
-        count(&conn, "moderation_condition__flagged_by_omni_moderation"),
-        1
-    );
     assert_eq!(
         count(
             &conn,
@@ -878,10 +866,6 @@ async fn test_openai_rows_go_with_replaced_rules_and_with_the_group() {
     );
 
     repo.delete_group_data(&2105).await.unwrap();
-    assert_eq!(
-        count(&conn, "moderation_condition__flagged_by_omni_moderation"),
-        0
-    );
     assert_eq!(
         count(
             &conn,
@@ -897,7 +881,6 @@ async fn test_openai_rows_go_with_replaced_rules_and_with_the_group() {
 
 fn instructed(api_key: &str, model: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOpenRouterInstruction(FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: model.to_string(),
         instruction: "Block crypto ads.\nAllow \"quotes\" and ünïcode — всё.".to_string(),
@@ -916,7 +899,7 @@ async fn test_round_trips_openrouter_instruction_beside_omni_moderation_in_one_t
         2202,
         ModerationCondition::All {
             conditions: vec![
-                openai_condition("sk-one"),
+                openai_condition(),
                 ModerationCondition::Not {
                     condition: Box::new(instructed("sk-or-two", "google/gemini-2.5-flash-lite")),
                 },

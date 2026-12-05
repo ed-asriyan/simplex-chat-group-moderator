@@ -688,7 +688,7 @@ test('Edit all with AI: copy the prompt, paste the answer', async ({ page }) => 
 // US-G10
 test('Edit with AI: long lists and keys stay out of the prompt', async ({ page }) => {
   const key = 'sk-or-v1-secret-a1b2';
-  const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0, max_attempts: 3, retry_delay_seconds: 1 };
+  const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0 };
   const config = rules(named('Long', 'message_posted', msg(words(150)), MODERATE), named('Ads', 'message_posted', ai, MODERATE));
   await open(page, editorUrl(config));
   await editAll(page);
@@ -732,7 +732,7 @@ test('a long list stays out of a rule prompt too', async ({ page }) => {
 // US-G11
 test('import and export JSON, from the overview menu', async ({ page }) => {
   const key = 'sk-or-v1-secret-a1b2';
-  const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0, max_attempts: 3, retry_delay_seconds: 1 };
+  const ai = { type: 'FlaggedByOpenRouterInstruction', api_key: key, model: 'google/gemini-2.5-flash-lite', instruction: 'Match ads.', context_messages: 0 };
   await open(page, editorUrl(rules(named('Ads', 'message_posted', ai, MODERATE))));
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await choose(page, 'Import JSON').click();

@@ -175,12 +175,8 @@ fn err_of(condition: &mut impl Condition) -> String {
         .to_string()
 }
 
-fn openai(api_key: &str, triggers: OpenAiCategoryTriggers) -> FlaggedByOmniModeration {
-    FlaggedByOmniModeration {
-        retry: Default::default(),
-        api_key: api_key.to_string(),
-        triggers,
-    }
+fn openai(triggers: OpenAiCategoryTriggers) -> FlaggedByOmniModeration {
+    FlaggedByOmniModeration { triggers }
 }
 
 fn hate_only(trigger: CategoryTrigger) -> OpenAiCategoryTriggers {
@@ -190,59 +186,25 @@ fn hate_only(trigger: CategoryTrigger) -> OpenAiCategoryTriggers {
     }
 }
 
+// US-E25
 #[test]
-fn test_openai_condition_is_accepted_with_its_key_trimmed() {
-    let mut condition = openai(
-        " \tsk-proj-abc\n",
-        hate_only(CategoryTrigger::OpenAiDecides),
-    );
+fn test_openai_condition_is_accepted_with_a_trigger_and_no_key() {
+    let mut condition = openai(hate_only(CategoryTrigger::OpenAiDecides));
     condition.normalize_and_validate().unwrap();
-    assert_eq!(
-        condition,
-        openai("sk-proj-abc", hate_only(CategoryTrigger::OpenAiDecides))
-    );
+    assert_eq!(condition, openai(hate_only(CategoryTrigger::OpenAiDecides)));
 }
 
+// US-E25, US-C4: the operator's key is not the owner's to give, so there is
+// none to check when the rules are saved.
 #[test]
-fn test_openai_condition_needs_a_key() {
-    for key in ["", "   ", "\n"] {
-        let err = err_of(&mut openai(key, hate_only(CategoryTrigger::OpenAiDecides)));
-        assert!(err.contains("API key"), "{key:?}: unexpected error: {err}");
-    }
-}
-
-#[test]
-fn test_openai_key_with_whitespace_inside_is_rejected_without_repeating_it() {
-    for key in ["sk-proj abc", "sk-proj\nabc", "sk-proj\tabc"] {
-        let err = err_of(&mut openai(key, hate_only(CategoryTrigger::OpenAiDecides)));
-        assert!(err.contains("API key"), "{key:?}: unexpected error: {err}");
-        assert!(
-            !err.contains("sk-proj"),
-            "{key:?}: the error leaks the key: {err}"
-        );
-    }
-}
-
-#[test]
-fn test_openai_key_length_is_capped_without_repeating_it() {
-    let mut longest = openai(&"k".repeat(256), hate_only(CategoryTrigger::OpenAiDecides));
-    longest.normalize_and_validate().unwrap();
-
-    let too_long = "k".repeat(257);
-    let err = err_of(&mut openai(
-        &too_long,
-        hate_only(CategoryTrigger::OpenAiDecides),
-    ));
-    assert!(err.contains("too long"), "unexpected error: {err}");
-    assert!(!err.contains(&too_long), "the error leaks the key");
+fn test_openai_condition_carries_no_key_to_check() {
+    let condition = openai(hate_only(CategoryTrigger::OpenAiDecides));
+    assert!(condition.key_uses().is_empty());
 }
 
 #[test]
 fn test_openai_condition_with_every_category_off_is_rejected() {
-    let err = err_of(&mut openai(
-        "sk-proj-abc",
-        OpenAiCategoryTriggers::default(),
-    ));
+    let err = err_of(&mut openai(OpenAiCategoryTriggers::default()));
     assert!(
         err.contains("every category off"),
         "unexpected error: {err}"
@@ -252,26 +214,20 @@ fn test_openai_condition_with_every_category_off_is_rejected() {
 #[test]
 fn test_openai_score_threshold_must_be_a_percentage() {
     for percent in [0, 101, 255] {
-        let err = err_of(&mut openai(
-            "sk-proj-abc",
-            hate_only(CategoryTrigger::MinScorePercent(percent)),
-        ));
+        let err = err_of(&mut openai(hate_only(CategoryTrigger::MinScorePercent(percent))));
         assert!(
             err.contains("between 1 and 100") && err.contains("hate"),
             "{percent}: unexpected error: {err}"
         );
     }
     for percent in [1, 50, 100] {
-        let mut condition = openai(
-            "sk-proj-abc",
-            hate_only(CategoryTrigger::MinScorePercent(percent)),
-        );
+        let mut condition = openai(hate_only(CategoryTrigger::MinScorePercent(percent)));
         condition.normalize_and_validate().unwrap();
     }
 }
 
 #[test]
-fn test_openai_condition_describes_itself_without_its_key() {
-    let condition = openai("sk-proj-abc", hate_only(CategoryTrigger::OpenAiDecides));
+fn test_openai_condition_describes_itself() {
+    let condition = openai(hate_only(CategoryTrigger::OpenAiDecides));
     assert_eq!(condition.describe(), "flagged by OpenAI Omni");
 }

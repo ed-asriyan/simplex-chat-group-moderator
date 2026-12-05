@@ -6,7 +6,7 @@ use crate::domain::moderator::rules::KeyUse;
 
 use crate::domain::moderator::ports::{
     Err, Group, GroupAdministration, GroupConfig, GroupId, GroupModerator, KeyCheck,
-    MessengerGroup, MessengerGroupId, ModerationRepository, ModerationRule, OpenAi, OpenRouter,
+    MessengerGroup, MessengerGroupId, ModerationRepository, ModerationRule, OpenRouter,
     UserId,
 };
 
@@ -16,10 +16,8 @@ mod tests;
 pub struct GroupAdministrationApplication {
     repository: Arc<dyn ModerationRepository>,
     group_moderator: Arc<dyn GroupModerator>,
-    /// Asks OpenAI about every OpenAI key a saved rule set carries, before it
-    /// is stored.
-    openai: Arc<dyn OpenAi>,
-    /// The same for every OpenRouter key and the model it is to ask.
+    /// Asks OpenRouter about every key a saved rule set carries and the model
+    /// it is to ask, before the rules are stored.
     openrouter: Arc<dyn OpenRouter>,
 }
 
@@ -27,13 +25,11 @@ impl GroupAdministrationApplication {
     pub fn new(
         repository: Arc<dyn ModerationRepository>,
         group_moderator: Arc<dyn GroupModerator>,
-        openai: Arc<dyn OpenAi>,
         openrouter: Arc<dyn OpenRouter>,
     ) -> Self {
         Self {
             repository,
             group_moderator,
-            openai,
             openrouter,
         }
     }
@@ -48,15 +44,13 @@ impl GroupAdministrationApplication {
         }
     }
 
-    /// Ask the provider about every distinct key in `rules`, wherever in a
-    /// tree it sits: OpenAI for the moderation endpoint, OpenRouter for each
-    /// model a key is to ask. The first check that does not pass stops the
-    /// save.
+    /// Ask OpenRouter about every distinct key in `rules`, wherever in a
+    /// tree it sits, for each model a key is to ask. The first check that
+    /// does not pass stops the save.
     async fn verify_api_keys(&self, rules: &[ModerationRule]) -> Result<(), Err> {
         let checks: BTreeSet<KeyUse> = rules.iter().flat_map(|rule| rule.key_uses()).collect();
         for key_use in &checks {
             let check = match key_use {
-                KeyUse::OpenAiModeration { api_key } => self.openai.verify(api_key).await,
                 KeyUse::OpenRouterModel { api_key, model } => {
                     self.openrouter.verify_model(api_key, model).await
                 }
@@ -74,7 +68,7 @@ impl GroupAdministrationApplication {
 /// logs.
 fn key_check_error(key_use: &KeyUse, check: KeyCheck) -> String {
     let key = match key_use {
-        KeyUse::OpenAiModeration { api_key } | KeyUse::OpenRouterModel { api_key, .. } => api_key,
+        KeyUse::OpenRouterModel { api_key, .. } => api_key,
     };
     let tail: String = {
         let mut tail: Vec<char> = key.chars().rev().take(4).collect();
@@ -83,29 +77,7 @@ fn key_check_error(key_use: &KeyUse, check: KeyCheck) -> String {
     };
     let key = format!("…{tail}");
     match key_use {
-        KeyUse::OpenAiModeration { .. } => openai_key_check_error(&key, check),
         KeyUse::OpenRouterModel { model, .. } => openrouter_key_check_error(&key, model, check),
-    }
-}
-
-fn openai_key_check_error(key: &str, check: KeyCheck) -> String {
-    match check {
-        KeyCheck::Valid => format!("The OpenAI API key {key} works"),
-        KeyCheck::Rejected => format!(
-            "OpenAI rejected the API key {key}. Check that it was copied whole and has not been revoked."
-        ),
-        KeyCheck::Forbidden => format!(
-            "The OpenAI API key {key} may not use Moderations. Allow Moderations in the key's permissions on the OpenAI platform."
-        ),
-        KeyCheck::QuotaExceeded => format!(
-            "OpenAI refused the API key {key}: the account's quota is exhausted or its billing is not set up."
-        ),
-        KeyCheck::ModelUnavailable => format!(
-            "The OpenAI API key {key} cannot use the moderation model. Check that the key's project allows it."
-        ),
-        KeyCheck::Unreachable => format!(
-            "Could not reach OpenAI to check the API key {key}. Send the link again in a minute."
-        ),
     }
 }
 

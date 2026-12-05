@@ -9,7 +9,6 @@ mod tests;
 use super::{Condition, ConditionContext, KeyUse, Needs, ConditionOn};
 use crate::domain::moderator::ports::{ApiRetry, Err, GroupMessage};
 use crate::domain::moderator::rules::common::api_key::normalize as normalize_api_key;
-use crate::domain::moderator::rules::common::api_retry;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
@@ -52,7 +51,8 @@ const MAX_MODEL_REASON_LENGTH: usize = 200;
 /// is what the instruction describes. Sends the message text to OpenRouter
 /// and the provider it routes to, together with up to `context_messages`
 /// of the group's messages that came before it, for the model to read but
-/// not judge; a message with no text is never sent and never matches.
+/// not judge; a message with no text is never sent and never matches. A
+/// failed call is tried as [`ApiRetry::STANDARD`] says (US-E26).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FlaggedByOpenRouterInstruction {
     pub api_key: String,
@@ -60,14 +60,11 @@ pub struct FlaggedByOpenRouterInstruction {
     pub instruction: String,
     #[serde(default)]
     pub context_messages: u32,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
 }
 
 impl Condition for FlaggedByOpenRouterInstruction {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {
         normalize_api_key(&mut self.api_key, "OpenRouter", TITLE)?;
-        api_retry::validate(&self.retry, TITLE)?;
         if self.context_messages > MAX_OPENROUTER_CONTEXT_MESSAGES {
             return Err(format!(
                 "'{TITLE}' can send at most {MAX_OPENROUTER_CONTEXT_MESSAGES} earlier messages, got {}",
@@ -151,7 +148,7 @@ impl ConditionOn<GroupMessage> for FlaggedByOpenRouterInstruction {
                 &ctx.subject.author_name,
                 text,
                 &context,
-                &self.retry,
+                &ApiRetry::STANDARD,
             )
             .await
         {
