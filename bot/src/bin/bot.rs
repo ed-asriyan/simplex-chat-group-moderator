@@ -286,8 +286,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Arc::new(SqliteMemberRestoreRepository::new(conn.clone()));
 
     // ---- the one queue every OpenAI and OpenRouter request goes through ----
+    // Stub: `/implement` passes the operator's OpenAI key, read from the environment.
     let ai_gateway =
-        Arc::new(AiGateway::new().map_err(|e| -> Box<dyn Error> { e.to_string().into() })?);
+        Arc::new(AiGateway::new(None).map_err(|e| -> Box<dyn Error> { e.to_string().into() })?);
     let openai: Arc<dyn OpenAi> = ai_gateway.clone();
     let openrouter: Arc<dyn OpenRouter> = ai_gateway;
 
@@ -320,7 +321,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Arc::new(GroupAdministrationApplication::new(
             moderation_repo,
             group_moderator.clone(),
-            openai,
             openrouter,
         ));
     let member_restore_runner: Arc<dyn MemberRestoreRunner> = Arc::new(

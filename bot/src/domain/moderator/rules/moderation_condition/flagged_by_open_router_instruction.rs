@@ -9,7 +9,6 @@ mod tests;
 use super::{Condition, ConditionContext, KeyUse, Needs, ConditionOn};
 use crate::domain::moderator::ports::{ApiRetry, Err, GroupMessage};
 use crate::domain::moderator::rules::common::api_key::normalize as normalize_api_key;
-use crate::domain::moderator::rules::common::api_retry;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
@@ -66,7 +65,6 @@ pub struct FlaggedByOpenRouterInstruction {
 impl Condition for FlaggedByOpenRouterInstruction {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {
         normalize_api_key(&mut self.api_key, "OpenRouter", TITLE)?;
-        api_retry::validate(&self.retry, TITLE)?;
         if self.context_messages > MAX_OPENROUTER_CONTEXT_MESSAGES {
             return Err(format!(
                 "'{TITLE}' can send at most {MAX_OPENROUTER_CONTEXT_MESSAGES} earlier messages, got {}",
@@ -150,7 +148,7 @@ impl ConditionOn<GroupMessage> for FlaggedByOpenRouterInstruction {
                 &ctx.subject.author_name,
                 text,
                 &context,
-                &self.retry,
+                &ApiRetry::STANDARD,
             )
             .await
         {

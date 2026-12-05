@@ -23,7 +23,7 @@ use crate::domain::moderator::ports::conditions::{
 use std::collections::HashMap;
 
 use crate::domain::moderator::ports::{
-    ApiRetry, CategoryTrigger, Err, ModerationAction, ModerationCondition, ModerationRule,
+    CategoryTrigger, Err, ModerationAction, ModerationCondition, ModerationRule,
     OpenAiCategory, OpenAiCategoryTriggers, OwnedModerationRule, RuleDraft, Trigger,
 };
 use rusqlite::params;
@@ -206,9 +206,8 @@ struct ConditionData {
     group_character_rate_limit: HashMap<i64, (u32, u32)>,
     group_line_rate_limit: HashMap<i64, (u32, u32, u32)>,
     joined_recently: HashMap<i64, u32>,
-    openai_api_keys: HashMap<i64, (String, ApiRetry)>,
     openai_triggers: HashMap<i64, OpenAiCategoryTriggers>,
-    openrouter_instructions: HashMap<i64, (String, String, String, u32, ApiRetry)>,
+    openrouter_instructions: HashMap<i64, (String, String, String, u32)>,
 }
 
 impl ConditionData {
@@ -365,17 +364,10 @@ impl ConditionData {
                 gid,
                 |row| Ok(row.get::<_, i64>(1)? as u32),
             )?,
-            openai_api_keys: load_condition_settings(
-                guard,
-                "s.api_key, s.max_attempts, s.retry_delay_seconds",
-                "moderation_condition__flagged_by_omni_moderation",
-                gid,
-                |row| Ok((row.get::<_, String>(1)?, read_retry(row, 2)?)),
-            )?,
             openai_triggers: load_openai_category_triggers(guard, gid)?,
             openrouter_instructions: load_condition_settings(
                 guard,
-                "s.api_key, s.model, s.instruction, s.context_messages, s.max_attempts, s.retry_delay_seconds",
+                "s.api_key, s.model, s.instruction, s.context_messages",
                 "moderation_condition__flagged_by_openrouter_instruction",
                 gid,
                 |row| {
@@ -384,20 +376,11 @@ impl ConditionData {
                         row.get(2)?,
                         row.get(3)?,
                         row.get::<_, i64>(4)? as u32,
-                        read_retry(row, 5)?,
                     ))
                 },
             )?,
         })
     }
-}
-
-/// The retry settings in columns `first` and `first + 1`.
-fn read_retry(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<ApiRetry> {
-    Ok(ApiRetry {
-        max_attempts: row.get::<_, i64>(first)? as u32,
-        retry_delay_seconds: row.get::<_, i64>(first + 1)? as u32,
-    })
 }
 
 /// Rebuild the condition rooted at `id` from the loaded rows.
@@ -625,17 +608,14 @@ fn build_condition(
             },
         )),
         "FlaggedByOmniModeration" => {
-            let (api_key, retry) = data.openai_api_keys.get(&id).cloned().unwrap_or_default();
             Ok(ModerationCondition::FlaggedByOmniModeration(
                 FlaggedByOmniModeration {
-                    api_key,
                     triggers: data.openai_triggers.get(&id).copied().unwrap_or_default(),
-                    retry,
                 },
             ))
         }
         "FlaggedByOpenRouterInstruction" => {
-            let (api_key, model, instruction, context_messages, retry) = data
+            let (api_key, model, instruction, context_messages) = data
                 .openrouter_instructions
                 .get(&id)
                 .cloned()
@@ -646,7 +626,6 @@ fn build_condition(
                     model,
                     instruction,
                     context_messages,
-                    retry,
                 },
             ))
         }

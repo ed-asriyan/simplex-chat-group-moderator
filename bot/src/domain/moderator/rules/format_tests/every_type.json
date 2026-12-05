@@ -148,7 +148,6 @@
             },
             {
               "type": "FlaggedByOmniModeration",
-              "api_key": "sk-test",
               "sexual": "off",
               "sexual_minors": "off",
               "harassment": "off",
@@ -161,18 +160,14 @@
               "self_harm_intent": "off",
               "self_harm_instructions": "off",
               "violence": 80,
-              "violence_graphic": "off",
-              "max_attempts": 2,
-              "retry_delay_seconds": 5
+              "violence_graphic": "off"
             },
             {
               "type": "FlaggedByOpenRouterInstruction",
               "api_key": "sk-or-test",
               "model": "openai/gpt-4o-mini",
               "instruction": "Is it an ad?",
-              "context_messages": 3,
-              "max_attempts": 2,
-              "retry_delay_seconds": 5
+              "context_messages": 3
             }
           ]
         },

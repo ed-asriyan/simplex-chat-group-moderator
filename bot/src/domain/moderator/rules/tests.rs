@@ -1963,13 +1963,9 @@ pub struct UnusedAi;
 
 #[async_trait::async_trait]
 impl OpenAi for UnusedAi {
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("no key is checked while moderating a message")
-    }
 
     async fn classify(
         &self,
-        _api_key: &str,
         _text: &str,
         _retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
@@ -2001,7 +1997,8 @@ impl OpenRouter for UnusedAi {
 pub struct ScriptedAi {
     answer: Result<OpenAiModerationResult, String>,
     verdict: Result<OpenRouterInstructionVerdict, String>,
-    calls: std::sync::Mutex<Vec<(String, String)>>,
+    calls: std::sync::Mutex<Vec<(String, crate::domain::moderator::ports::ApiRetry)>>,
+    instruction_retries: std::sync::Mutex<Vec<crate::domain::moderator::ports::ApiRetry>>,
     instruction_calls: std::sync::Mutex<Vec<(String, String, String, String)>>,
     contexts:
         std::sync::Mutex<Vec<Vec<crate::domain::moderator::ports::InstructionContextMessage>>>,
@@ -2014,6 +2011,7 @@ impl ScriptedAi {
             answer,
             verdict: Err("no verdict scripted".to_string()),
             calls: std::sync::Mutex::new(Vec::new()),
+            instruction_retries: std::sync::Mutex::new(Vec::new()),
             instruction_calls: std::sync::Mutex::new(Vec::new()),
             contexts: std::sync::Mutex::new(Vec::new()),
             judged_authors: std::sync::Mutex::new(Vec::new()),
@@ -2043,8 +2041,14 @@ impl ScriptedAi {
         self.contexts.lock().unwrap().clone()
     }
 
-    pub fn calls(&self) -> Vec<(String, String)> {
+    /// (text, retry) for every message sent to OpenAI.
+    pub fn calls(&self) -> Vec<(String, crate::domain::moderator::ports::ApiRetry)> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// The retry of every instruction asked.
+    pub fn instruction_retries(&self) -> Vec<crate::domain::moderator::ports::ApiRetry> {
+        self.instruction_retries.lock().unwrap().clone()
     }
 
     /// (key, model, instruction, text) for every instruction asked.
@@ -2055,20 +2059,12 @@ impl ScriptedAi {
 
 #[async_trait::async_trait]
 impl OpenAi for ScriptedAi {
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("no key is checked while moderating a message")
-    }
-
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
-        _retry: &crate::domain::moderator::ports::ApiRetry,
+        retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((api_key.to_string(), text.to_string()));
+        self.calls.lock().unwrap().push((text.to_string(), *retry));
         self.answer.clone().map_err(Err::from)
     }
 }
@@ -2087,8 +2083,9 @@ impl OpenRouter for ScriptedAi {
         author_name: &str,
         text: &str,
         context: &[crate::domain::moderator::ports::InstructionContextMessage],
-        _retry: &crate::domain::moderator::ports::ApiRetry,
+        retry: &crate::domain::moderator::ports::ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
+        self.instruction_retries.lock().unwrap().push(*retry);
         self.contexts.lock().unwrap().push(context.to_vec());
         self.judged_authors
             .lock()
@@ -2113,12 +2110,10 @@ fn hateful() -> OpenAiModerationResult {
 }
 
 /// Matches whatever OpenAI flags as hate.
-fn openai_hate(api_key: &str) -> ModerationCondition {
+fn openai_hate() -> ModerationCondition {
     let mut triggers = OpenAiCategoryTriggers::default();
     triggers.hate = CategoryTrigger::OpenAiDecides;
     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-        retry: Default::default(),
-        api_key: api_key.to_string(),
         triggers,
     })
 }
@@ -2155,53 +2150,85 @@ fn text_message(text: &str) -> GroupMessage {
     }
 }
 
+// US-E25
 #[test]
 fn test_openai_condition_wire_format_matches_the_editor_schema() {
     let json = r#"{
         "type": "FlaggedByOmniModeration",
-        "api_key": "sk-proj-abc",
         "hate": "openai",
         "violence": 80,
         "sexual": "off"
     }"#;
     let condition: ModerationCondition = serde_json::from_str(json).unwrap();
-    let ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-        api_key,
-        triggers,
-        ..
-    }) = &condition
+    let ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration { triggers }) =
+        &condition
     else {
         panic!("expected FlaggedByOmniModeration, got {condition:?}");
     };
-    assert_eq!(api_key, "sk-proj-abc");
     assert_eq!(triggers.hate, CategoryTrigger::OpenAiDecides);
     assert_eq!(triggers.violence, CategoryTrigger::MinScorePercent(80));
     assert_eq!(triggers.sexual, CategoryTrigger::Off);
     // Categories the JSON leaves out are off.
     assert_eq!(triggers.harassment, CategoryTrigger::Off);
 
-    // The key travels in the editor link as it is, and every category is
-    // written out so the editor shows all thirteen.
+    // Every category is written out so the editor shows all thirteen, and
+    // there is no key and no retry setting to write.
     let written = serde_json::to_value(&condition).unwrap();
     assert_eq!(written["type"], "FlaggedByOmniModeration");
-    assert_eq!(written["api_key"], "sk-proj-abc");
     assert_eq!(written["hate"], "openai");
     assert_eq!(written["violence"], 80);
     assert_eq!(written["self_harm_instructions"], "off");
-    assert_eq!(written.as_object().unwrap().len(), 2 + 13 + 2);
-    assert_eq!(written["max_attempts"], 3);
-    assert_eq!(written["retry_delay_seconds"], 1);
+    assert_eq!(written.as_object().unwrap().len(), 1 + 13);
 
     let reread: ModerationCondition = serde_json::from_value(written).unwrap();
     assert_eq!(reread, condition);
 }
 
+// US-E25: a link made before the owner's key and retry settings went away
+// still reads, and the settings are dropped.
 #[test]
-fn test_openai_condition_without_a_key_or_with_a_bad_trigger_does_not_parse() {
+fn test_openai_condition_ignores_a_key_and_retry_settings_it_is_sent() {
+    let json = r#"{
+        "type": "FlaggedByOmniModeration",
+        "api_key": "sk-proj-abc",
+        "max_attempts": 5,
+        "retry_delay_seconds": 10,
+        "hate": "openai"
+    }"#;
+    let condition: ModerationCondition = serde_json::from_str(json).unwrap();
+
+    let written = serde_json::to_value(&condition).unwrap();
+    assert!(written.get("api_key").is_none());
+    assert!(written.get("max_attempts").is_none());
+    assert!(written.get("retry_delay_seconds").is_none());
+    assert_eq!(written["hate"], "openai");
+}
+
+// US-E26: the same for the OpenRouter instruction's retry settings.
+#[test]
+fn test_openrouter_condition_ignores_retry_settings_it_is_sent() {
+    let json = r#"{
+        "type": "FlaggedByOpenRouterInstruction",
+        "api_key": "sk-or-v1-abc",
+        "model": "openai/gpt-4o-mini",
+        "instruction": "Block ads.",
+        "max_attempts": 5,
+        "retry_delay_seconds": 10
+    }"#;
+    let condition: ModerationCondition = serde_json::from_str(json).unwrap();
+
+    let written = serde_json::to_value(&condition).unwrap();
+    assert!(written.get("max_attempts").is_none());
+    assert!(written.get("retry_delay_seconds").is_none());
+    assert_eq!(written["api_key"], "sk-or-v1-abc");
+}
+
+// US-E25
+#[test]
+fn test_openai_condition_with_a_bad_trigger_does_not_parse() {
     for json in [
-        r#"{ "type": "FlaggedByOmniModeration", "hate": "openai" }"#,
-        r#"{ "type": "FlaggedByOmniModeration", "api_key": "sk", "hate": "maybe" }"#,
-        r#"{ "type": "FlaggedByOmniModeration", "api_key": "sk", "hate": 300 }"#,
+        r#"{ "type": "FlaggedByOmniModeration", "hate": "maybe" }"#,
+        r#"{ "type": "FlaggedByOmniModeration", "hate": 300 }"#,
     ] {
         assert!(
             serde_json::from_str::<ModerationCondition>(json).is_err(),
@@ -2217,7 +2244,7 @@ async fn test_openai_verdict_moderates_with_its_reason() {
     let hit = matched_with(
         &openai,
         &text_message("some text"),
-        &rule_with(openai_hate("sk-one")),
+        &rule_with(openai_hate()),
     )
     .await
     .unwrap();
@@ -2242,7 +2269,7 @@ async fn test_openai_verdict_that_trips_no_trigger_does_not_match() {
     let hit = matched_with(
         &openai,
         &text_message("some text"),
-        &rule_with(openai_hate("sk-one")),
+        &rule_with(openai_hate()),
     )
     .await;
 
@@ -2250,27 +2277,28 @@ async fn test_openai_verdict_that_trips_no_trigger_does_not_match() {
 }
 
 #[tokio::test]
-async fn test_openai_is_asked_with_the_condition_key_and_the_message_text_as_is() {
+// US-E25
+async fn test_openai_is_asked_with_the_message_text_as_is_and_the_standard_retry() {
     let openai = ScriptedAi::answering(Ok(OpenAiModerationResult::default()));
     let text = "  Привет,\nмир  ";
 
     matched_with(
         &openai,
         &text_message(text),
-        &rule_with(openai_hate("sk-one")),
+        &rule_with(openai_hate()),
     )
     .await;
 
     assert_eq!(
         openai.calls(),
-        vec![("sk-one".to_string(), text.to_string())]
+        vec![(text.to_string(), crate::domain::moderator::ports::ApiRetry::STANDARD)]
     );
 }
 
 #[tokio::test]
 async fn test_openai_is_not_asked_about_a_message_without_text() {
     let openai = ScriptedAi::answering(Ok(hateful()));
-    let rules = rule_with(openai_hate("sk-one"));
+    let rules = rule_with(openai_hate());
 
     let blank = text_message(" \n\t ");
     let captionless_picture = GroupMessage {
@@ -2292,7 +2320,7 @@ async fn test_openai_failure_reads_as_no_match_and_other_rules_still_apply() {
     let rules = vec![
         message_rule(
             vec![ModerationAction::ModerateMessage(ModerateMessage {})],
-            openai_hate("sk-one"),
+            openai_hate(),
         ),
         message_rule(
             vec![ModerationAction::KickAuthor(KickAuthor {
@@ -2323,7 +2351,7 @@ async fn test_under_not_an_openai_failure_reads_as_a_match() {
     // outage; nothing in the tree special-cases it.
     let openai = ScriptedAi::answering(Err("OpenAI is down".to_string()));
     let condition = ModerationCondition::Not {
-        condition: Box::new(openai_hate("sk-one")),
+        condition: Box::new(openai_hate()),
     };
 
     let hit = matched_with(&openai, &text_message("hello"), &rule_with(condition)).await;
@@ -2337,14 +2365,14 @@ async fn test_openai_is_asked_once_per_message_however_many_rules_use_the_condit
     let rules = vec![
         message_rule(
             vec![ModerationAction::ModerateMessage(ModerateMessage {})],
-            openai_hate("sk-one"),
+            openai_hate(),
         ),
         message_rule(
             vec![ModerationAction::KickAuthor(KickAuthor {
                 delete_all_messages: false,
             })],
             ModerationCondition::Any {
-                conditions: vec![words("spam"), openai_hate("sk-one")],
+                conditions: vec![words("spam"), openai_hate()],
             },
         ),
     ];
@@ -2361,7 +2389,7 @@ async fn test_all_does_not_ask_openai_once_an_earlier_condition_fails() {
     // messages, so it must hold for this condition too.
     let openai = ScriptedAi::answering(Ok(hateful()));
     let condition = ModerationCondition::All {
-        conditions: vec![words("crypto"), openai_hate("sk-one")],
+        conditions: vec![words("crypto"), openai_hate()],
     };
 
     let hit = matched_with(&openai, &text_message("hello"), &rule_with(condition)).await;
@@ -2384,7 +2412,7 @@ async fn test_openai_is_not_asked_for_a_rule_whose_actions_are_already_planned()
         // nothing, so its condition is never evaluated.
         message_rule(
             vec![ModerationAction::ModerateMessage(ModerateMessage {})],
-            openai_hate("sk-one"),
+            openai_hate(),
         ),
     ];
 
@@ -2400,7 +2428,6 @@ async fn test_openai_is_not_asked_for_a_rule_whose_actions_are_already_planned()
 
 fn openrouter_instruction(api_key: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOpenRouterInstruction(FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: "openai/gpt-4o-mini".to_string(),
         instruction: "Block crypto ads.".to_string(),
@@ -2427,9 +2454,7 @@ fn test_openrouter_instruction_wire_format_matches_the_editor_schema() {
             "api_key": "sk-or-v1-abc",
             "model": "openai/gpt-4o-mini",
             "instruction": "Block crypto ads.",
-            "context_messages": 0,
-            "max_attempts": 3,
-            "retry_delay_seconds": 1
+            "context_messages": 0
         })
     );
 }
@@ -2544,6 +2569,24 @@ async fn test_the_model_is_asked_with_key_model_instruction_and_the_text_as_is()
     assert!(
         openai.calls().is_empty(),
         "the moderation model was asked too"
+    );
+}
+
+// US-E26
+#[tokio::test]
+async fn test_the_model_is_asked_with_the_standard_retry() {
+    let openai = ScriptedAi::judging(Ok(false));
+
+    matched_with(
+        &openai,
+        &text_message("hello"),
+        &rule_with(openrouter_instruction("sk-one")),
+    )
+    .await;
+
+    assert_eq!(
+        openai.instruction_retries(),
+        vec![crate::domain::moderator::ports::ApiRetry::STANDARD]
     );
 }
 
