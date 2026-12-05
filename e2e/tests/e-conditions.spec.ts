@@ -384,22 +384,23 @@ test('group hits line rate limit', async ({ page }) => {
 });
 
 // ---- AI ----
-// What these conditions match is decided by OpenAI and OpenRouter, which the
-// end-to-end tests do not reach (AGENTS.md, *Workflow*); what the owner sees
-// when adding them is the editor's.
+// What these conditions match, and the retries of a failed call (3 times, 5
+// seconds apart), are decided with OpenAI and OpenRouter, which the end-to-end
+// tests do not reach (AGENTS.md, *Workflow*); what the owner sees when adding
+// them is the editor's.
 
 // US-E25
 test('flagged by OpenAI Omni: its fields', async ({ page }) => {
   const pane = await adding(page, 'Flagged by OpenAI Omni');
-  await expect(pane.getByRole('textbox', { name: /^OpenAI API Key/ })).toHaveAttribute('type', 'password');
+  await expect(pane.getByText(/API Key/i)).toHaveCount(0);
   for (const category of ['Sexual', 'Sexual (minors)', 'Harassment', 'Harassment (threatening)', 'Hate', 'Hate (threatening)', 'Illicit', 'Illicit (violent)', 'Self-harm', 'Self-harm (intent)', 'Self-harm (instructions)', 'Violence', 'Violence (graphic)']) {
     const field = pane.getByRole('combobox', { name: category, exact: true });
     await expect(field).toHaveValue(/./);
     await expect(field.locator('option:checked')).toHaveText('OpenAI decides');
     await expect(field.locator('option')).toHaveText(['Off', 'OpenAI decides', 'Min score, %']);
   }
-  await number(pane, 'Attempts', '3', '1', '5');
-  await number(pane, 'Pause, s', '1', '0', '10');
+  await expect(pane.getByText('Attempts', { exact: true })).toHaveCount(0);
+  await expect(pane.getByText('Pause, s', { exact: true })).toHaveCount(0);
 });
 
 // US-E26
@@ -415,8 +416,8 @@ test('flagged by OpenRouter Instruction: its fields', async ({ page }) => {
   ]);
   await expect(pane.getByRole('textbox', { name: /^Instruction/ })).toHaveAttribute('maxlength', '4000');
   await number(pane, 'Context', '0', '0', '10');
-  await number(pane, 'Attempts', '3', '1', '5');
-  await number(pane, 'Pause, s', '1', '0', '10');
+  await expect(pane.getByText('Attempts', { exact: true })).toHaveCount(0);
+  await expect(pane.getByText('Pause, s', { exact: true })).toHaveCount(0);
 });
 
 // ---- Combining conditions ----
