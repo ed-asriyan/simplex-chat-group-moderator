@@ -50,7 +50,7 @@ async fn test_a_restore_that_cannot_be_cancelled_is_reported_not_failed() {
     );
 }
 
-// US-F3: the person who joined is removed, with the rest of what the story names.
+// US-F3b, US-F3c: the person who joined is removed, with the rest of what the story names.
 #[tokio::test]
 async fn test_a_kick_removes_the_person_who_joined() {
     let ports = Recorder::default();
@@ -65,7 +65,7 @@ async fn test_a_kick_removes_the_person_who_joined() {
     assert!(report.bookkeeping_error.is_none());
 }
 
-// US-F3
+// US-F3b
 #[tokio::test]
 async fn test_a_kick_on_a_join_can_delete_every_message() {
     let ports = Recorder::default();

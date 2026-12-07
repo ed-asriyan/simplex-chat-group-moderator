@@ -8,7 +8,7 @@ fn send(text: &str) -> SendMemberMessage {
     }
 }
 
-// US-F5, US-C2: the text is at most 1000 characters.
+// US-F5, US-C2, US-C2f: the text is at most 1000 characters.
 #[test]
 fn test_the_limit_is_1000_characters() {
     assert_eq!(MAX_MEMBER_MESSAGE_CHARS, 1000);
@@ -30,7 +30,7 @@ fn test_a_text_is_kept_exactly_as_the_owner_wrote_it() {
     assert_eq!(action.text, written);
 }
 
-// US-F5, US-C2: the text is required; one of spaces alone is as good as none.
+// US-F5, US-C2, US-C2e: the text is required; one of spaces alone is as good as none.
 #[test]
 fn test_an_empty_text_is_refused() {
     for text in ["", " ", "\n\t  \n"] {
@@ -43,7 +43,7 @@ fn test_an_empty_text_is_refused() {
     }
 }
 
-// US-F5, US-C2: at most 1000 characters, counted as characters, not as bytes.
+// US-F5, US-C2, US-C2f: at most 1000 characters, counted as characters, not as bytes.
 #[test]
 fn test_a_text_is_at_most_1000_characters_counted_as_characters() {
     for filler in ["x", "я", "🙂"] {

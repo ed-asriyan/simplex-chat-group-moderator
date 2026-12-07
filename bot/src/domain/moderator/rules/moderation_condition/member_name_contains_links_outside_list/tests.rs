@@ -16,7 +16,7 @@ fn test_rejects_too_many_domains() {
     assert!(err.contains("Too many domains"), "{err}");
 }
 
-// US-E32
+// US-E32b
 #[test]
 fn test_a_domain_of_101_characters_is_rejected() {
     let err = MemberNameContainsLinksOutsideList {
@@ -28,7 +28,7 @@ fn test_a_domain_of_101_characters_is_rejected() {
     assert!(err.contains("Domain"), "{err}");
 }
 
-// US-E32: an empty list is valid, and matches every link.
+// US-E32c: an empty list is valid, and matches every link.
 #[test]
 fn test_an_empty_list_is_valid() {
     let mut condition = MemberNameContainsLinksOutsideList { domains: vec![] };
@@ -36,7 +36,7 @@ fn test_an_empty_list_is_valid() {
     assert!(condition.domains.is_empty());
 }
 
-// US-E32
+// US-E32b
 #[test]
 fn test_domains_are_normalized() {
     let mut condition = MemberNameContainsLinksOutsideList {
@@ -46,7 +46,7 @@ fn test_domains_are_normalized() {
     assert_eq!(condition.domains, list(&["a.com", "b.com"]));
 }
 
-// US-E27–US-E29
+// US-E27–US-E29, US-E27b–US-E29b
 #[test]
 fn test_it_describes_what_it_looks_for() {
     let condition = MemberNameContainsLinksOutsideList { domains: vec![] };
