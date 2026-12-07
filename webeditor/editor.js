@@ -1640,6 +1640,11 @@ async function start() {
     }
     st.baseline = snapshot();
 
+    /* ai.js and transfer.js start on "editor:ready". The schema can arrive
+       while the parser still waits for one of them to download, so the page
+       is drawn and the event sent only once every script has run: a script
+       that runs later would never hear it, and its buttons would do nothing. */
+    if (document.readyState === "loading") await new Promise((ok) => document.addEventListener("DOMContentLoaded", ok, { once: true }));
     $("demo").hidden = !st.demo;
     $("boot").hidden = true;
     $("app").hidden = false;
