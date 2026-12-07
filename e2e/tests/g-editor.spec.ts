@@ -640,6 +640,17 @@ async function editAll(page: Page) {
 }
 
 // US-G9
+test('Edit all with AI opens when the editor\'s AI script arrives after its rules schema', async ({ page }) => {
+  await page.route('**/ai.js', async (route) => {
+    await new Promise((done) => setTimeout(done, 500));
+    await route.continue();
+  });
+  await open(page, editorUrl(rules(BANNED)));
+  await editAll(page);
+  await expect(AI_ALL(page).getByRole('heading', { name: 'Copy the question' })).toBeVisible();
+});
+
+// US-G9
 test('Edit all with AI: copy the prompt, paste the answer', async ({ page }) => {
   await open(page, editorUrl(rules(BANNED, NEWCOMERS)));
   await editAll(page);
