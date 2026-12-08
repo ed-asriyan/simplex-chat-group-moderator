@@ -45,7 +45,7 @@ const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-').
 
 // ---- Text ----
 
-// US-E1
+// US-E1, US-E1b
 test('message contains any of these words', async ({ page }) => {
   await list(await adding(page, 'Message Contains Any of These Words'), 'Words / Phrases', 'Up to 10000 entries, 100 characters each.');
   const s = await scene(rules(rule({ type: 'ContainsWords', keywords: ['spam', 'blow job', 'ass', 'badword'] })));
@@ -58,7 +58,7 @@ test('message contains any of these words', async ({ page }) => {
   await moderated(s, 'blowjob', ["contains word: 'blow job'"]);
 });
 
-// US-E2
+// US-E2, US-E2b, US-E2c
 test('message exactly matches any of these texts', async ({ page }) => {
   const pane = await adding(page, 'Message Exactly Matches Any of These Texts');
   await list(pane, 'Texts', 'Up to 10000 entries, 1000 characters each.');
@@ -71,7 +71,7 @@ test('message exactly matches any of these texts', async ({ page }) => {
   await moderated(s, 'buy now', ['buy now']);
 });
 
-// US-E3
+// US-E3, US-E3b
 test('message matches any of these regex patterns', async ({ page }) => {
   await list(await adding(page, 'Message Matches Any of These Regex Patterns'), 'Regex Patterns', 'Up to 100 entries, 200 characters each.');
   const s = await scene(rules(rule({ type: 'MatchesRegex', patterns: ['\\d{4,}'] })));
@@ -79,7 +79,7 @@ test('message matches any of these regex patterns', async ({ page }) => {
   await untouched(s, 'call 555');
 });
 
-// US-E4
+// US-E4, US-E4b
 test('message contains repeated sequence', async ({ page }) => {
   const pane = await adding(page, 'Message Contains Repeated Sequence');
   await number(pane, 'Minimum Repeats in a Row', '5', '2');
@@ -95,7 +95,7 @@ test('message contains repeated sequence', async ({ page }) => {
 
 // ---- Links ----
 
-// US-E5
+// US-E5, US-E5b
 test('message contains a link to any of these websites', async ({ page }) => {
   await list(await adding(page, 'Message Contains a Link to Any of These Websites'), 'Websites', 'Up to 10000 entries, 100 characters each.');
   const s = await scene(rules(rule({ type: 'ContainsLinksInList', domains: ['spam.example'] })));
@@ -105,7 +105,7 @@ test('message contains a link to any of these websites', async ({ page }) => {
   await untouched(s, 'see https://simplex.chat');
 });
 
-// US-E6
+// US-E6, US-E6b, US-E6c
 test('message contains a link to a website outside this list', async ({ page }) => {
   await list(await adding(page, 'Message Contains a Link to a Website Outside This List'), 'Websites');
   const s = await scene(rules(rule({ type: 'ContainsLinksOutsideList', domains: ['simplex.chat'] })));
@@ -115,7 +115,7 @@ test('message contains a link to a website outside this list', async ({ page }) 
   await moderated(s, 'https://simplex.chat/blog', ['simplex.chat']);
 });
 
-// US-E7
+// US-E7, US-E7b
 test('message contains a link outside top 100 websites', async ({ page }) => {
   await list(await adding(page, 'Message Contains a Link Outside Top 100 Websites'), 'Extra Websites Added to Top 100');
   const s = await scene(rules(rule({ type: 'ContainsLinksOutsideTop100', domains: [] })));
@@ -125,7 +125,7 @@ test('message contains a link outside top 100 websites', async ({ page }) => {
 
 // ---- Shape and size ----
 
-// US-E8
+// US-E8, US-E8b
 test('message is empty or blank', async ({ page }) => {
   await noField(await adding(page, 'Message Is Empty or Blank'));
   const s = await scene(rules(rule({ type: 'IsBlank' })));
@@ -134,7 +134,7 @@ test('message is empty or blank', async ({ page }) => {
   await untouched(s, { type: 'image', text: '', image: PIXEL });
 });
 
-// US-E9
+// US-E9, US-E9b
 test('message contains invisible characters', async ({ page }) => {
   await noField(await adding(page, 'Message Contains Invisible Characters'));
   const s = await scene(rules(rule({ type: 'ContainsInvisibleCharacters' })));
@@ -142,7 +142,7 @@ test('message contains invisible characters', async ({ page }) => {
   await untouched(s, 'family 👨‍👩‍👧');
 });
 
-// US-E10
+// US-E10, US-E10b
 test('message exceeds max characters', async ({ page }) => {
   await number(await adding(page, 'Message Exceeds Max Characters'), 'Max Characters', '1000', '1');
   const s = await scene(rules(rule({ type: 'ExceedsMaxCharacters', max_characters: 1000 })));
@@ -150,7 +150,7 @@ test('message exceeds max characters', async ({ page }) => {
   await untouched(s, 'x'.repeat(1000));
 });
 
-// US-E11
+// US-E11, US-E11b
 test('message exceeds max words', async ({ page }) => {
   await number(await adding(page, 'Message Exceeds Max Words'), 'Max Words', '150', '1');
   const s = await scene(rules(rule({ type: 'ExceedsMaxWords', max_words: 150 })));
@@ -158,7 +158,7 @@ test('message exceeds max words', async ({ page }) => {
   await untouched(s, words(150));
 });
 
-// US-E12
+// US-E12, US-E12b
 test('message exceeds max lines', async ({ page }) => {
   const pane = await adding(page, 'Message Exceeds Max Lines');
   await number(pane, 'Max Lines', '10', '1');
@@ -174,7 +174,7 @@ test('message exceeds max lines', async ({ page }) => {
 
 // ---- Attachments ----
 
-// US-E13
+// US-E13, US-E13b
 test('message contains an image', async ({ page }) => {
   await noField(await adding(page, 'Message Contains an Image'));
   const s = await scene(rules(rule({ type: 'ContainsImage' })));
@@ -185,7 +185,7 @@ test('message contains an image', async ({ page }) => {
   await moderated(s, { type: 'image', text: 'spam', image: PIXEL }, ["contains word: 'spam'"]);
 });
 
-// US-E14
+// US-E14, US-E14b
 test('message contains a video', async ({ page }) => {
   await noField(await adding(page, 'Message Contains a Video'));
   const s = await scene(rules(rule({ type: 'ContainsVideo' })));
@@ -193,7 +193,7 @@ test('message contains a video', async ({ page }) => {
   await untouched(s, { type: 'image', text: '', image: PIXEL });
 });
 
-// US-E15
+// US-E15, US-E15b
 test('message contains a voice message', async ({ page }) => {
   await noField(await adding(page, 'Message Contains a Voice Message'));
   const s = await scene(rules(rule({ type: 'ContainsVoiceMessage' })));
@@ -201,7 +201,7 @@ test('message contains a voice message', async ({ page }) => {
   await untouched(s, 'just text');
 });
 
-// US-E16
+// US-E16, US-E16b
 test('message contains a file', async ({ page }) => {
   await noField(await adding(page, 'Message Contains a File'));
   const s = await scene(rules(rule({ type: 'ContainsFile' })));
@@ -211,7 +211,7 @@ test('message contains a file', async ({ page }) => {
 
 // ---- The author ----
 
-// US-E17
+// US-E17, US-E17b
 test('author hits message rate limit', async ({ page }) => {
   const pane = await adding(page, 'Author Hits Message Rate Limit');
   await number(pane, 'Number of Messages', '5', '1');
@@ -221,7 +221,7 @@ test('author hits message rate limit', async ({ page }) => {
   await moderated(s, 'message 5', ['author sent 5 messages in 1 min']);
 });
 
-// US-E18
+// US-E18, US-E18b
 test('author hits character rate limit', async ({ page }) => {
   const pane = await adding(page, 'Author Hits Character Rate Limit');
   await number(pane, 'Number of Characters', '2000', '1');
@@ -231,7 +231,7 @@ test('author hits character rate limit', async ({ page }) => {
   await moderated(s, 'b'.repeat(1070), ['author sent 2140 characters in 1 min'], `${'b'.repeat(300)}...`);
 });
 
-// US-E19
+// US-E19, US-E19b
 test('author hits line rate limit', async ({ page }) => {
   const pane = await adding(page, 'Author Hits Line Rate Limit');
   await number(pane, 'Number of Lines', '30', '1');
@@ -242,7 +242,7 @@ test('author hits line rate limit', async ({ page }) => {
   await moderated(s, lines(11), ['author sent 31 lines in 1 min']);
 });
 
-// US-E20
+// US-E20, US-E20b, US-E20c
 test('author hits moderation rate limit', async ({ page }) => {
   const pane = await adding(page, 'Author Hits Moderation Rate Limit');
   await number(pane, 'Number of Moderated Messages', '3', '1');
@@ -259,7 +259,7 @@ test('author hits moderation rate limit', async ({ page }) => {
   await moderated(s, 'hello', ['author had 3 messages moderated in 60 min']);
 });
 
-// US-E20
+// US-E20, US-E20b
 test('a message a rule that is off would moderate does not count toward the moderation rate limit', async () => {
   const s = await scene(rules(
     rule({ type: 'AuthorHitsModerationRateLimit', message_count: 2, time_window_minutes: 60 }),
@@ -275,7 +275,7 @@ test('a message a rule that is off would moderate does not count toward the mode
   await untouched(s, 'hello');
 });
 
-// US-E21
+// US-E21, US-E21b
 test('author joined recently', async ({ page }) => {
   await number(await adding(page, 'Author Joined Recently'), 'Joined Less Than (Minutes) Ago', '60', '1');
   // A member who was in the group before the bot joined never matches.
@@ -304,7 +304,7 @@ test('author joined recently', async ({ page }) => {
 
 // ---- The member's name ----
 
-// US-E31
+// US-E31, US-E31c
 test("member's name contains any of these words", async ({ page }) => {
   await list(await adding(page, "Member's Name Contains Any of These Words"), 'Words / Phrases', 'Up to 10000 entries, 100 characters each.');
   // It is offered in a rule for when someone joins too.
@@ -321,7 +321,7 @@ test("member's name contains any of these words", async ({ page }) => {
   await untouched(u, 'hello');
 });
 
-// US-E32
+// US-E32, US-E32b, US-E32c
 test("member's name contains a link outside this list", async ({ page }) => {
   await list(await adding(page, "Member's Name Contains a Link Outside This List"), 'Websites', 'Up to 10000 entries, 100 characters each.');
   await adding(page, "Member's Name Contains a Link Outside This List", 'joins');
@@ -343,7 +343,7 @@ async function together(n: number, text: (i: number) => string, reason: string) 
   return { s, carol, n, text, reason };
 }
 
-// US-E22
+// US-E22, US-E22b
 test('group hits message rate limit', async ({ page }) => {
   const pane = await adding(page, 'Group Hits Message Rate Limit');
   await number(pane, 'Number of Messages', '30', '1');
@@ -358,7 +358,7 @@ test('group hits message rate limit', async ({ page }) => {
   await moderated(s, 'm30', ['group received 30 messages in 1 min']);
 });
 
-// US-E23
+// US-E23, US-E23b
 test('group hits character rate limit', async ({ page }) => {
   const pane = await adding(page, 'Group Hits Character Rate Limit');
   await number(pane, 'Number of Characters', '10000', '1');
@@ -370,7 +370,7 @@ test('group hits character rate limit', async ({ page }) => {
   await moderated(s, 'b'.repeat(5200), ['group received 10400 characters in 1 min'], `${'b'.repeat(300)}...`);
 });
 
-// US-E24
+// US-E24, US-E24b
 test('group hits line rate limit', async ({ page }) => {
   const pane = await adding(page, 'Group Hits Line Rate Limit');
   await number(pane, 'Number of Lines', '150', '1');
@@ -422,7 +422,7 @@ test('flagged by OpenRouter Instruction: its fields', async ({ page }) => {
 
 // ---- Combining conditions ----
 
-// US-E27
+// US-E27, US-E27b
 test('all of these conditions match', async ({ page }) => {
   const pane = await adding(page, 'All of These Conditions Match (AND)');
   await expect(pane.getByRole('button', { name: 'Add to AND', exact: true })).toBeVisible();
@@ -434,7 +434,7 @@ test('all of these conditions match', async ({ page }) => {
   await moderatedAnyway(s, 'spam at https://casino.example');
 });
 
-// US-E28
+// US-E28, US-E28b
 test('any of these conditions match', async ({ page }) => {
   const pane = await adding(page, 'Any of These Conditions Match (OR)');
   await expect(pane.getByRole('button', { name: 'Add to OR', exact: true })).toBeVisible();
@@ -446,7 +446,7 @@ test('any of these conditions match', async ({ page }) => {
   await untouched(s, 'hello');
 });
 
-// US-E29
+// US-E29, US-E29b, US-C2g
 test('this condition does not match', async ({ page }) => {
   // Wrapped from the condition's menu, the condition sits inside the NOT.
   await adding(page, 'Message Exceeds Max Characters');
@@ -466,7 +466,7 @@ test('this condition does not match', async ({ page }) => {
   expect(await s.owner.ask(settingsLink(s.id, rules(rule({ type: 'Not' }))))).toMatch(/^❌ \*\*Failed to update group settings:\*\*\n\n> \S/);
 });
 
-// US-E30
+// US-E30, US-C2h
 test('combinations nest up to 8 levels and 64 conditions', async () => {
   // `n` combinations nested, then a word: n + 1 levels. AND and OR alternate,
   // each beside a word of its own, so none folds into its parent.

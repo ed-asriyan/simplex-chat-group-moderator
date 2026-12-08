@@ -163,7 +163,7 @@ fn test_a_join_rule_may_have_no_condition() {
 
 // ---- what a trigger takes (US-C2) ----
 
-// US-C2
+// US-C2, US-C2b
 #[test]
 fn test_a_message_rule_with_no_condition_is_refused() {
     let err = parse(json!({
@@ -192,7 +192,7 @@ fn test_moderate_the_message_does_not_work_in_a_rule_for_joins() {
     );
 }
 
-// US-C2: a condition that reads the message does not work in a rule for joins.
+// US-C2, US-C2c: a condition that reads the message does not work in a rule for joins.
 #[test]
 fn test_a_message_condition_does_not_work_in_a_rule_for_joins() {
     let err = parse(json!({
@@ -207,7 +207,7 @@ fn test_a_message_condition_does_not_work_in_a_rule_for_joins() {
     );
 }
 
-// US-C2: the same one nested in a combination is found too.
+// US-C2, US-C2c: the same one nested in a combination is found too.
 #[test]
 fn test_a_message_condition_nested_in_a_combination_is_found() {
     let err = parse(json!({
@@ -279,7 +279,7 @@ fn test_normalize_and_validate_canonicalizes_the_action_list() {
     assert_eq!(RuleDraft::from(join).actions, vec![kick()]);
 }
 
-// US-C2: the name is at most 60 characters, counted as characters.
+// US-C2, US-C2d: the name is at most 60 characters, counted as characters.
 #[test]
 fn test_a_name_longer_than_60_characters_is_refused() {
     let mut longest = message_rule(vec![moderate()], words("spam"));
@@ -360,7 +360,7 @@ fn test_the_keys_a_rule_carries_are_listed() {
 
 // ---- a message to the member (US-F4, US-F5, US-C2) ----
 
-// US-C2, US-F5: a rule for joins does not take it, as it does not take moderating
+// US-C2, US-C2c, US-F5: a rule for joins does not take it, as it does not take moderating
 // the message.
 #[test]
 fn test_a_message_to_the_member_does_not_work_in_a_rule_for_joins() {
@@ -390,7 +390,7 @@ fn test_a_rule_keeps_the_text_of_its_message_to_the_member() {
     );
 }
 
-// US-C2, US-F5: a rule whose message is empty, or longer than 1000 characters, is
+// US-C2, US-C2e, US-C2f, US-F5: a rule whose message is empty, or longer than 1000 characters, is
 // refused when it is saved.
 #[test]
 fn test_a_rule_with_an_empty_or_too_long_message_is_refused() {

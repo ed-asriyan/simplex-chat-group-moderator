@@ -2,9 +2,9 @@
 import { expect, test } from '@playwright/test';
 import { Person } from '../harness/person';
 import { advance } from '../harness/stack';
-import { anotherMember, apply, joinNotice, joinRule, message, mixedNotice, moderated, lineEnds, moderatedAnyway, named, notice, rule, rules, scene, turnedOff, untouched } from './helpers';
+import { anotherMember, apply, joinNotice, joinRule, message, mixedNotice, moderated, moderatedAnyway, named, notice, rule, rules, scene, turnedOff, untouched } from './helpers';
 
-// US-D1
+// US-D1, US-D8
 test('a rule the earlier matches already cover is not checked, and an edit is checked again', async () => {
   // Both rules moderate: only the first one that matches counts.
   const s = await scene(rules(
@@ -192,7 +192,7 @@ test('the reason line of a rule with Actions off names the rule, then marks it',
   await s.member.seesNothing(4000);
 });
 
-// US-D4
+// US-D4, US-D4b
 test('a message that matches rules that act and rules that only tell is told in one notification', async () => {
   const s = await scene(rules(
     named('Banned words', 'message_posted', { type: 'ContainsWords', keywords: ['spam'] }, [{ type: 'ModerateMessage' }]),
@@ -208,7 +208,7 @@ test('a message that matches rules that act and rules that only tell is told in 
   await s.owner.hearsNothing(0);
 });
 
-// US-D4
+// US-D4b
 test('an action it would carry out that one carried out already covers is not named', async () => {
   const s = await scene(rules(
     named('Banned words', 'message_posted', { type: 'ContainsWords', keywords: ['spam'] }, [{ type: 'ModerateMessage' }]),
@@ -236,7 +236,7 @@ test('a moderator, an admin or an owner is never checked', async () => {
   }
 });
 
-// US-D5: joining is no event for a moderator, an admin or an owner, whichever way they come in.
+// US-D5b: joining is no event for a moderator, an admin or an owner, whichever way they come in.
 test('someone the owner adds as a moderator, an admin or an owner is never checked', async () => {
   const s = await scene(rules(joinRule(undefined, [{ type: 'KickAuthor', delete_all_messages: false }], 'Everyone out')));
   for (const role of ['moderator', 'admin', 'owner']) {
@@ -283,7 +283,7 @@ test('the chat with admins does not count toward the author\'s rate limit', asyn
   await s.owner.hearsNothing(4000);
   const item = await s.member.post(s.memberGroup, 'c');
   expect(await s.member.seesInGroup()).toEqual({ kind: 'deleted', itemIds: [item] });
-  expect(lineEnds(await s.owner.message())).toBe(lineEnds(notice(s.member, 'moderated the message', 'c', ['author sent 3 messages in 1 min'])));
+  expect(await s.owner.message()).toBe(notice(s.member, 'moderated the message', 'c', ['author sent 3 messages in 1 min']));
 });
 
 // US-D7
@@ -298,7 +298,7 @@ test('the chat with admins does not count toward the group\'s rate limit', async
   await s.owner.hearsNothing(4000);
   const item = await s.member.post(s.memberGroup, 'c');
   expect(await s.member.seesInGroup()).toEqual({ kind: 'deleted', itemIds: [item] });
-  expect(lineEnds(await s.owner.message())).toBe(lineEnds(notice(s.member, 'moderated the message', 'c', ['group received 3 messages in 1 min'])));
+  expect(await s.owner.message()).toBe(notice(s.member, 'moderated the message', 'c', ['group received 3 messages in 1 min']));
 });
 
 // ---- When someone joins ----
@@ -306,7 +306,7 @@ test('the chat with admins does not count toward the group\'s rate limit', async
 /** The name Free Casino Bonus, as a display name made unique at its end. */
 const FREE = 'Free Casino Bonus';
 
-// US-D6
+// US-D6, US-D6b, US-E31b
 test('a join is checked against the rules for when someone joins, and told by a rule with both switches on', async () => {
   const s = await scene(rules(joinRule({ type: 'MemberNameContainsWords', keywords: ['casino'] }, [{ type: 'KickAuthor', delete_all_messages: false }], 'Spam names')));
   const bob = await Person.create(FREE);
@@ -320,7 +320,7 @@ test('a join is checked against the rules for when someone joins, and told by a 
   await s.owner.hearsNothing(0);
 });
 
-// US-D6
+// US-D6, US-D6b
 test('a rule with no condition matches everyone who joins, and a rule without a name gives what matched alone', async () => {
   const s = await scene(rules(
     // The shorter time first: it matches everyone, and the longer one is not covered by it.
@@ -362,7 +362,7 @@ test('someone who joins as an observer is checked too', async () => {
   expect(await s.owner.message()).toBe(joinNotice('kicked the member', person.name, ['**Everyone out**: everyone who joins']));
 });
 
-// US-D6
+// US-D6, US-D6c
 test('a rule with Notifications off acts on a join without telling', async () => {
   const s = await scene(rules(turnedOff(joinRule(undefined, [{ type: 'KickAuthor', delete_all_messages: false }], 'Everyone out'), 'notify')));
   const bob = await Person.create('Bob');
@@ -371,7 +371,7 @@ test('a rule with Notifications off acts on a join without telling', async () =>
   await s.owner.hearsNothing(5000);
 });
 
-// US-D6
+// US-D6, US-D6d
 test('a rule with Actions off tells what it would do on a join, and does nothing', async () => {
   const s = await scene(rules(turnedOff(joinRule({ type: 'MemberNameContainsWords', keywords: ['casino'] }, [{ type: 'KickAuthor', delete_all_messages: false }], 'Spam names'), 'enabled')));
   const bob = await Person.create(FREE);
@@ -422,7 +422,7 @@ test('a rule with Actions off tells that it would message the member privately, 
   await s.member.seesNothing(5000);
 });
 
-// US-D4
+// US-D4, US-D4b
 test('a rule that acts and a rule with Actions off that would message the member privately: one notification, and no message', async () => {
   const s = await scene(rules(
     named('Banned words', 'message_posted', { type: 'ContainsWords', keywords: ['spam'] }, [{ type: 'ModerateMessage' }]),

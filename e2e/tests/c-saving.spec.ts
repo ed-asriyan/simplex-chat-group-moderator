@@ -41,7 +41,7 @@ test('the new configuration applies from the next join on', async () => {
   await before.person.seesNothing(2000);
 });
 
-// US-C2
+// US-C2, US-C2b, US-C2c, US-C2d
 test('a rule the bot cannot take is refused with its reason', async () => {
   const s = await scene(SPAM);
   const refused: [unknown, string][] = [
@@ -65,7 +65,7 @@ test('a rule the bot cannot take is refused with its reason', async () => {
   await moderated(s, 'spam', ["contains word: 'spam'"]);
 });
 
-// US-C2
+// US-C2, US-C2g, US-C2i, US-C2j, US-C2k, US-C2l
 test('a configuration that is not valid saves nothing', async () => {
   const s = await scene(SPAM);
   const cases: [unknown, string][] = [
@@ -112,7 +112,7 @@ test('a link to the editor without its settings is no settings', async () => {
   }
 });
 
-// US-C2
+// US-C2, US-C2c, US-C2e, US-C2f
 test('a private message to the member that is empty or longer than 1000 characters is refused, and so is one in a rule for joins', async () => {
   const s = await scene(SPAM);
   const words = { type: 'ContainsWords', keywords: ['spam'] };

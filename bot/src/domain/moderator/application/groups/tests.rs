@@ -336,7 +336,7 @@ fn moderate_when(condition: ModerationCondition) -> ModerationRule {
     )
 }
 
-// US-C1, US-G13, US-G19: each rule is saved with its two switches, whichever way
+// US-C1, US-G13, US-G13d, US-G19, US-G19c: each rule is saved with its two switches, whichever way
 // they stand, and the configuration comes back as it was saved.
 #[tokio::test]
 async fn test_every_combination_of_a_rules_switches_is_saved() {
@@ -705,7 +705,7 @@ async fn test_rules_of_both_triggers_are_saved_with_their_names_and_switches() {
     assert_eq!(repository.saved_config().unwrap().rules, rules);
 }
 
-// US-C2: a name longer than 60 characters keeps the whole configuration from being saved.
+// US-C2, US-C2d: a name longer than 60 characters keeps the whole configuration from being saved.
 #[tokio::test]
 async fn test_a_name_that_is_too_long_keeps_everything_from_being_saved() {
     let repository = Arc::new(SavingRepository::default());
@@ -775,7 +775,7 @@ fn spam_rule(actions: Vec<ModerationAction>) -> ModerationRule {
     )
 }
 
-// US-C2, US-F5: a message to the member that is empty, or too long, keeps the whole
+// US-C2, US-C2e, US-C2f, US-F5: a message to the member that is empty, or too long, keeps the whole
 // configuration from being saved, with the reason an owner reads.
 #[tokio::test]
 async fn test_a_message_to_the_member_that_is_empty_or_too_long_keeps_everything_from_being_saved()

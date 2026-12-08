@@ -34,7 +34,7 @@ fn test_a_trigger_has_a_name_that_names_it_back() {
     assert_eq!(Trigger::default(), Trigger::MessagePosted);
 }
 
-// US-C2
+// US-C2, US-C2c
 #[test]
 fn test_a_leaf_a_trigger_does_not_take_is_refused_in_words() {
     assert_eq!(
@@ -47,7 +47,7 @@ fn test_a_leaf_a_trigger_does_not_take_is_refused_in_words() {
     );
 }
 
-// US-C2: a message rule takes every leaf; a join rule only the name conditions.
+// US-C2, US-C2c: a message rule takes every leaf; a join rule only the name conditions.
 #[test]
 fn test_the_message_trigger_takes_the_message_conditions_and_the_name_conditions() {
     assert!(MessageCondition::try_from(words("spam")).is_ok());
@@ -60,7 +60,7 @@ fn test_the_join_trigger_takes_only_the_name_conditions() {
     assert!(JoinCondition::try_from(words("spam")).is_err());
 }
 
-// US-E27, US-E28, US-E29: the combinations work in a rule for joins too, with
+// US-E27, US-E28, US-E29, US-E27b, US-E28b, US-E29b: the combinations work in a rule for joins too, with
 // what its trigger takes inside them.
 #[test]
 fn test_the_combinations_are_the_triggers_own() {
@@ -86,7 +86,7 @@ fn test_the_combinations_are_the_triggers_own() {
     assert!(JoinCondition::try_from(wrong).is_err());
 }
 
-// US-F1, US-F2, US-F3
+// US-F1b, US-F2b, US-F3b
 #[test]
 fn test_the_actions_a_trigger_takes() {
     let moderate = ModerationAction::ModerateMessage(ModerateMessage {});
@@ -103,7 +103,7 @@ fn test_the_actions_a_trigger_takes() {
     );
 }
 
-// US-F5, US-C2: a message to the member works in a rule for messages, and is refused,
+// US-F5, US-C2, US-C2c, US-C2e: a message to the member works in a rule for messages, and is refused,
 // in words, in a rule for joins.
 #[test]
 fn test_a_message_to_the_member_is_taken_by_a_rule_for_messages_only() {

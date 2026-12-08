@@ -4386,7 +4386,7 @@ fn casino_kick() -> ModerationRule {
     )
 }
 
-// US-D6, US-F3: in the mode Notifications the member is removed and the owner is told.
+// US-D6, US-D6b, US-F3b: in the mode Notifications the member is removed and the owner is told.
 #[tokio::test]
 async fn test_a_join_that_matches_is_acted_on_and_told_in_notifications_mode() {
     let (app, watch) = join_app(Switches::Both, vec![casino_kick()]);
@@ -4430,7 +4430,7 @@ async fn test_a_join_that_matches_nothing_does_nothing() {
     assert!(watch.notifier.reports.lock().unwrap().is_empty());
 }
 
-// US-D6: with the mode Silent the bot acts and does not tell the owner.
+// US-D6, US-D6c: with the mode Silent the bot acts and does not tell the owner.
 #[tokio::test]
 async fn test_in_silent_mode_a_join_is_acted_on_without_telling() {
     let (app, watch) = join_app(Switches::NotificationsOff, vec![casino_kick()]);
@@ -4444,7 +4444,7 @@ async fn test_in_silent_mode_a_join_is_acted_on_without_telling() {
     assert!(watch.notifier.reports.lock().unwrap().is_empty());
 }
 
-// US-D6: with the mode Dry the bot does nothing in the group and tells the owner.
+// US-D6, US-D6d: with the mode Dry the bot does nothing in the group and tells the owner.
 #[tokio::test]
 async fn test_in_dry_mode_a_join_is_only_told() {
     let (app, watch) = join_app(Switches::ActionsOff, vec![casino_kick()]);
@@ -4455,7 +4455,7 @@ async fn test_in_dry_mode_a_join_is_only_told() {
     assert_eq!(watch.notifier.reports.lock().unwrap().len(), 1);
 }
 
-// US-D6, US-F2: a rule for everyone who joins, and an observer time counted from the join.
+// US-D6, US-F2b, US-F2c: a rule for everyone who joins, and an observer time counted from the join.
 #[tokio::test]
 async fn test_a_timed_observer_restriction_on_a_join_is_restored_from_the_join() {
     let rule = named(
@@ -4585,7 +4585,7 @@ async fn test_a_message_notification_names_the_author_and_the_rule() {
 }
 
 // ---------------------------------------------------------------------------
-// A rule's two switches: Actions and Notifications (US-D1–US-D4, US-D6, US-E20)
+// A rule's two switches: Actions and Notifications (US-D1–US-D4, US-D6, US-E20, US-E20b, US-E20c)
 // ---------------------------------------------------------------------------
 
 fn observer(minutes: u32) -> ModerationAction {
@@ -4749,7 +4749,7 @@ async fn test_a_rule_with_actions_off_only_tells_what_it_would_do() {
     assert_eq!(reasons_of(&reports[0]), vec![("Flood".to_string(), false)]);
 }
 
-// US-D4: what rules that act did and what rules that only tell would also do are
+// US-D4, US-D4b: what rules that act did and what rules that only tell would also do are
 // one report, the reasons of both in the order of the rules.
 #[tokio::test]
 async fn test_rules_that_act_and_rules_that_only_tell_are_one_report() {
@@ -4843,7 +4843,7 @@ async fn test_a_rule_whose_every_action_is_covered_gives_no_reason() {
     assert!(reports[0].would_perform.is_empty());
 }
 
-// US-E20: a message that a rule with Actions off would only moderate is not
+// US-E20, US-E20b: a message that a rule with Actions off would only moderate is not
 // recorded as moderated, so it counts toward no moderation rate limit.
 #[tokio::test]
 async fn test_a_message_only_a_rule_with_actions_off_matched_is_not_recorded_as_moderated() {
@@ -5158,7 +5158,7 @@ async fn test_a_rule_with_notifications_off_sends_the_member_the_message_without
     assert!(watch.notifier.reports.lock().unwrap().is_empty());
 }
 
-// US-D4, US-F4: a rule that acts, and one with Actions off that would send the
+// US-D4, US-D4b, US-F4: a rule that acts, and one with Actions off that would send the
 // member a message: the member is sent nothing, and the owner is told what was
 // done and what would have been.
 #[tokio::test]
@@ -5183,7 +5183,7 @@ async fn test_a_message_a_rule_with_actions_off_would_send_is_told_beside_what_w
     assert_eq!(reports[0].would_perform, vec![send("Please stop.")]);
 }
 
-// US-D4, US-F4: a message the bot would send that one it sent already covers is not
+// US-D4, US-D4b, US-F4: a message the bot would send that one it sent already covers is not
 // named as one it would send.
 #[tokio::test]
 async fn test_a_message_a_rule_with_actions_off_would_send_after_one_was_sent_is_not_named() {
@@ -5252,7 +5252,7 @@ async fn test_a_message_that_cannot_reach_the_member_does_not_call_off_the_rest(
     );
 }
 
-// US-D1, US-F6: an edited message is checked again, and the member is told again.
+// US-D1, US-D8, US-F6: an edited message is checked again, and the member is told again.
 #[tokio::test]
 async fn test_an_edit_that_matches_sends_the_member_the_message_again() {
     let (app, watch) = join_app(

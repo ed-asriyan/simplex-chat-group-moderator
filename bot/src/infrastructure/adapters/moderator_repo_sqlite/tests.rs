@@ -574,7 +574,7 @@ async fn test_preserves_sibling_order_within_a_composite() {
     .await;
 }
 
-// US-B1, US-C1, US-B4, US-G13, US-G19: a new group has no rules, a rule is stored with its two switches, every
+// US-B1, US-C1, US-B4, US-G13, US-G13d, US-G19, US-G19c: a new group has no rules, a rule is stored with its two switches, every
 // combination of them comes back as it went in, and a rule with none turned off
 // is stored as one that is on and tells.
 #[tokio::test]
@@ -959,13 +959,13 @@ fn casino() -> ModerationCondition {
     })
 }
 
-// US-E31
+// US-E31b, US-E31c
 #[tokio::test]
 async fn test_round_trips_the_condition_on_words_in_a_name() {
     assert_round_trips(3001, casino()).await;
 }
 
-// US-E32
+// US-E32b, US-E32c
 #[tokio::test]
 async fn test_round_trips_the_condition_on_links_in_a_name() {
     assert_round_trips(
@@ -987,7 +987,7 @@ async fn test_round_trips_the_condition_on_links_in_a_name() {
     .await;
 }
 
-// US-C1, US-G13: a rule's name, its trigger and its switch are stored with it.
+// US-C1, US-G13, US-G13d: a rule's name, its trigger and its switch are stored with it.
 #[tokio::test]
 async fn test_round_trips_a_rules_name_trigger_and_switch() {
     let (repo, group_id) = repo_with_group(3004).await;
@@ -1066,7 +1066,7 @@ async fn test_preserves_the_order_of_rules_of_both_triggers() {
     assert_eq!(repo.get_group_rules(&group_id).await.unwrap(), rules);
 }
 
-// US-B4, US-G13: the rules a group has are all handed back, those turned off
+// US-B4, US-G13, US-G13d: the rules a group has are all handed back, those turned off
 // included — the bot skips them when it checks, it does not forget them.
 #[tokio::test]
 async fn test_a_rule_that_is_off_is_still_in_the_configuration_and_in_the_rules() {
@@ -1164,7 +1164,7 @@ async fn test_round_trips_the_text_of_a_message_to_the_member() {
     );
 }
 
-// US-F4, US-F5: the actions of a rule come back in the order they were saved in, the
+// US-F4, US-F4b, US-F5: the actions of a rule come back in the order they were saved in, the
 // message to the member first.
 #[tokio::test]
 async fn test_a_message_to_the_member_keeps_its_place_among_the_actions() {
