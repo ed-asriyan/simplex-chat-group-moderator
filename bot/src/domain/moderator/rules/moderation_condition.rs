@@ -121,9 +121,7 @@ pub(in crate::domain::moderator::rules) trait TriggerCondition:
 /// an owner saves the rule, and for what.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum KeyUse {
-    /// An OpenAI key, for the moderation endpoint.
-    OpenAiModeration { api_key: String },
-    /// An OpenRouter key, for a model.
+    /// An owner's OpenRouter key, for a model (US-C4).
     OpenRouterModel { api_key: String, model: String },
 }
 

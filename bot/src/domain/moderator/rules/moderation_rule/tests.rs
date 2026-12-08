@@ -343,7 +343,6 @@ fn test_the_keys_a_rule_carries_are_listed() {
         model: "google/gemini-2.5-flash-lite".to_string(),
         instruction: "ads".to_string(),
         context_messages: 0,
-        retry: Default::default(),
     });
     let rule = message_rule(vec![moderate()], ai);
     assert_eq!(rule.key_uses().len(), 1);

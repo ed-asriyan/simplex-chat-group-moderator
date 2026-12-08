@@ -286,8 +286,19 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Arc::new(SqliteMemberRestoreRepository::new(conn.clone()));
 
     // ---- the one queue every OpenAI and OpenRouter request goes through ----
-    let ai_gateway =
-        Arc::new(AiGateway::new().map_err(|e| -> Box<dyn Error> { e.to_string().into() })?);
+    // The operator's OpenAI key, for `FlaggedByOmniModeration`; without one that
+    // condition never matches. It is read from the environment, not from an
+    // argument, which any process on the machine can read.
+    let openai_key = std::env::var("OPENAI_API_KEY")
+        .ok()
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty());
+    if openai_key.is_none() {
+        log::warn!("OPENAI_API_KEY is not set: 'Flagged by OpenAI Omni' will never match");
+    }
+    let ai_gateway = Arc::new(
+        AiGateway::new(openai_key).map_err(|e| -> Box<dyn Error> { e.to_string().into() })?,
+    );
     let openai: Arc<dyn OpenAi> = ai_gateway.clone();
     let openrouter: Arc<dyn OpenRouter> = ai_gateway;
 
@@ -320,7 +331,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Arc::new(GroupAdministrationApplication::new(
             moderation_repo,
             group_moderator.clone(),
-            openai,
             openrouter,
         ));
     let member_restore_runner: Arc<dyn MemberRestoreRunner> = Arc::new(

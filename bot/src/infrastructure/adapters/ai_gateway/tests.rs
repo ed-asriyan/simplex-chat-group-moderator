@@ -1,7 +1,7 @@
 use super::{AiGateway, AiGatewayConfig};
 use crate::domain::moderator::ports::{
-    ApiRetry, InstructionContextMessage, KeyCheck, MessageAttachment, OpenAi, OpenAiCategory,
-    OpenRouter,
+    ApiRetry, Err, InstructionContextMessage, KeyCheck, MessageAttachment, OpenAi, OpenAiCategory,
+    OpenRouter, OpenRouterInstructionVerdict,
 };
 use crate::infrastructure::drivers::openai::{OpenAiApi, OpenAiApiError, RawModeration};
 use crate::infrastructure::drivers::openrouter::{
@@ -174,8 +174,29 @@ fn config() -> AiGatewayConfig {
     }
 }
 
+/// The key the gateway holds for OpenAI, the bot operator's.
+const OPERATOR_KEY: &str = "sk-one";
+
 fn start_gateway(api: &Arc<FakeApi>, config: AiGatewayConfig) -> Arc<AiGateway> {
-    Arc::new(AiGateway::start(api.clone(), api.clone(), config))
+    Arc::new(AiGateway::start(
+        api.clone(),
+        api.clone(),
+        Some(OPERATOR_KEY.to_string()),
+        config,
+    ))
+}
+
+/// A call to OpenRouter under `key`, for what pacing does to a key that is not
+/// the operator's.
+async fn judge(
+    gateway: &Arc<AiGateway>,
+    key: &str,
+    text: &str,
+    retry: &ApiRetry,
+) -> Result<OpenRouterInstructionVerdict, Err> {
+    gateway
+        .matches_instruction(key, "m", "i", "a", text, &[], retry)
+        .await
 }
 
 /// Yields to the dispatcher until `condition` holds, or fails the test.
@@ -193,13 +214,14 @@ async fn eventually(what: &str, condition: impl Fn() -> bool) {
 // Classification
 // ---------------------------------------------------------------------------
 
+// US-E25
 #[tokio::test]
-async fn test_classify_sends_key_and_text_unchanged() {
+async fn test_classify_asks_openai_with_the_operators_key_and_the_text_unchanged() {
     let api = FakeApi::new();
     let gateway = start_gateway(&api, config());
 
     gateway
-        .classify("sk-one", "  привет  ", &ApiRetry::NONE)
+        .classify("  привет  ", &ApiRetry::NONE)
         .await
         .unwrap();
 
@@ -207,6 +229,60 @@ async fn test_classify_sends_key_and_text_unchanged() {
         api.calls(),
         vec![("sk-one".to_string(), "  привет  ".to_string())]
     );
+}
+
+// US-E25: with no key set up there is nothing to ask OpenAI with, so there is
+// no verdict, and nobody is called.
+#[tokio::test]
+async fn test_classify_without_an_operator_key_gives_no_verdict_and_asks_nobody() {
+    let api = FakeApi::new();
+    let gateway = Arc::new(AiGateway::start(api.clone(), api.clone(), None, config()));
+
+    assert!(
+        gateway
+            .classify("text", &ApiRetry::STANDARD)
+            .await
+            .is_err()
+    );
+    assert_eq!(api.call_count(), 0);
+}
+
+// US-E25, US-E26: every AI condition calls with `ApiRetry::STANDARD`, up to 3
+// calls, 5 seconds apart.
+#[tokio::test(start_paused = true)]
+async fn test_the_standard_retry_is_three_calls_five_seconds_apart() {
+    let api = FakeApi::new();
+    api.answer(
+        OPERATOR_KEY,
+        vec![
+            Err(OpenAiApiError::Server { status: 503 }),
+            Err(OpenAiApiError::Server { status: 503 }),
+            Ok(RawModeration::default()),
+        ],
+    );
+    let gateway = start_gateway(&api, config());
+
+    let started = tokio::time::Instant::now();
+    gateway
+        .classify("text", &ApiRetry::STANDARD)
+        .await
+        .unwrap();
+
+    assert_eq!(api.call_count(), 3);
+    assert!(started.elapsed() >= Duration::from_secs(10));
+    assert!(started.elapsed() < Duration::from_secs(15));
+
+    api.answer(
+        OPERATOR_KEY,
+        vec![Err(OpenAiApiError::Server { status: 503 }); 3],
+    );
+    assert!(
+        gateway
+            .classify("text", &ApiRetry::STANDARD)
+            .await
+            .is_err()
+    );
+    assert_eq!(api.call_count(), 6, "no fourth call");
 }
 
 #[tokio::test]
@@ -231,7 +307,7 @@ async fn test_classify_translates_openai_names_and_ignores_unknown_categories() 
     let gateway = start_gateway(&api, config());
 
     let verdict = gateway
-        .classify("sk-one", "text", &ApiRetry::NONE)
+        .classify("text", &ApiRetry::NONE)
         .await
         .unwrap();
 
@@ -265,7 +341,7 @@ async fn test_classify_fails_whenever_openai_gives_no_verdict() {
         let gateway = start_gateway(&api, config());
         assert!(
             gateway
-                .classify("sk-one", "text", &ApiRetry::NONE)
+                .classify("text", &ApiRetry::NONE)
                 .await
                 .is_err(),
             "{failure:?} should be an error"
@@ -278,63 +354,7 @@ async fn test_classify_fails_whenever_openai_gives_no_verdict() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test(start_paused = true)]
-async fn test_verify_reads_openai_answers_about_the_key_without_retrying() {
-    let cases = [
-        (Ok(RawModeration::default()), KeyCheck::Valid),
-        (Err(OpenAiApiError::Unauthorized), KeyCheck::Rejected),
-        (Err(OpenAiApiError::Forbidden), KeyCheck::Forbidden),
-        (
-            Err(OpenAiApiError::InsufficientQuota),
-            KeyCheck::QuotaExceeded,
-        ),
-    ];
-    for (answer, expected) in cases {
-        let api = FakeApi::new();
-        api.answer("sk-one", vec![answer]);
-        let gateway = start_gateway(&api, config());
-        assert_eq!(gateway.verify("sk-one").await, expected);
-        assert_eq!(api.call_count(), 1, "a definite answer is not retried");
-    }
-}
-
-#[tokio::test(start_paused = true)]
-async fn test_verify_retries_a_transient_failure_once() {
-    let transient = [
-        OpenAiApiError::RateLimited {
-            retry_after: Some(Duration::from_secs(1)),
-        },
-        OpenAiApiError::Server { status: 503 },
-        OpenAiApiError::Malformed("x".into()),
-        OpenAiApiError::Transport("x".into()),
-    ];
-    for failure in transient {
-        let api = FakeApi::new();
-        api.answer(
-            "sk-one",
-            vec![Err(failure.clone()), Ok(RawModeration::default())],
-        );
-        let gateway = start_gateway(&api, config());
-        assert_eq!(
-            gateway.verify("sk-one").await,
-            KeyCheck::Valid,
-            "{failure:?}"
-        );
-        assert_eq!(api.call_count(), 2, "{failure:?}");
-
-        let api = FakeApi::new();
-        api.answer("sk-one", vec![Err(failure.clone()), Err(failure.clone())]);
-        let gateway = start_gateway(&api, config());
-        assert_eq!(
-            gateway.verify("sk-one").await,
-            KeyCheck::Unreachable,
-            "{failure:?}"
-        );
-        assert_eq!(api.call_count(), 2, "only one retry for {failure:?}");
-    }
-}
-
-#[tokio::test(start_paused = true)]
-async fn test_verify_is_not_charged_to_the_token_bucket() {
+async fn test_verify_model_is_not_charged_to_the_token_bucket() {
     let api = FakeApi::new();
     let gateway = start_gateway(
         &api,
@@ -344,19 +364,17 @@ async fn test_verify_is_not_charged_to_the_token_bucket() {
         },
     );
 
-    gateway
-        .classify("sk-one", "text", &ApiRetry::NONE)
+    judge(&gateway, "sk-owner", "text", &ApiRetry::NONE)
         .await
         .unwrap();
     assert!(
-        gateway
-            .classify("sk-one", "text", &ApiRetry::NONE)
+        judge(&gateway, "sk-owner", "text", &ApiRetry::NONE)
             .await
             .is_err()
     );
 
     // A flooded group must not stop its owner from saving rules.
-    assert_eq!(gateway.verify("sk-one").await, KeyCheck::Valid);
+    assert_eq!(gateway.verify_model("sk-owner", "m").await, KeyCheck::Valid);
     assert_eq!(api.call_count(), 2);
 }
 
@@ -377,19 +395,19 @@ async fn test_a_key_past_its_rate_is_refused_without_asking_openai() {
 
     assert!(
         gateway
-            .classify("sk-one", "a", &ApiRetry::NONE)
+            .classify("a", &ApiRetry::NONE)
             .await
             .is_ok()
     );
     assert!(
         gateway
-            .classify("sk-one", "b", &ApiRetry::NONE)
+            .classify("b", &ApiRetry::NONE)
             .await
             .is_ok()
     );
     assert!(
         gateway
-            .classify("sk-one", "c", &ApiRetry::NONE)
+            .classify("c", &ApiRetry::NONE)
             .await
             .is_err()
     );
@@ -397,8 +415,7 @@ async fn test_a_key_past_its_rate_is_refused_without_asking_openai() {
 
     // Another key has a bucket of its own.
     assert!(
-        gateway
-            .classify("sk-two", "d", &ApiRetry::NONE)
+        judge(&gateway, "sk-two", "d", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -416,16 +433,16 @@ async fn test_a_key_bucket_refills_over_time() {
         },
     );
     gateway
-        .classify("sk-one", "a", &ApiRetry::NONE)
+        .classify("a", &ApiRetry::NONE)
         .await
         .unwrap();
     gateway
-        .classify("sk-one", "b", &ApiRetry::NONE)
+        .classify("b", &ApiRetry::NONE)
         .await
         .unwrap();
     assert!(
         gateway
-            .classify("sk-one", "c", &ApiRetry::NONE)
+            .classify("c", &ApiRetry::NONE)
             .await
             .is_err()
     );
@@ -435,13 +452,13 @@ async fn test_a_key_bucket_refills_over_time() {
 
     assert!(
         gateway
-            .classify("sk-one", "d", &ApiRetry::NONE)
+            .classify("d", &ApiRetry::NONE)
             .await
             .is_ok()
     );
     assert!(
         gateway
-            .classify("sk-one", "e", &ApiRetry::NONE)
+            .classify("e", &ApiRetry::NONE)
             .await
             .is_err()
     );
@@ -460,20 +477,19 @@ async fn test_a_rate_limited_key_rests_until_retry_after() {
 
     assert!(
         gateway
-            .classify("sk-one", "a", &ApiRetry::NONE)
+            .classify("a", &ApiRetry::NONE)
             .await
             .is_err()
     );
     assert!(
         gateway
-            .classify("sk-one", "b", &ApiRetry::NONE)
+            .classify("b", &ApiRetry::NONE)
             .await
             .is_err()
     );
     assert_eq!(api.call_count(), 1, "a resting key is not sent again");
     assert!(
-        gateway
-            .classify("sk-two", "c", &ApiRetry::NONE)
+        judge(&gateway, "sk-two", "c", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -482,7 +498,7 @@ async fn test_a_rate_limited_key_rests_until_retry_after() {
 
     assert!(
         gateway
-            .classify("sk-one", "d", &ApiRetry::NONE)
+            .classify("d", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -506,21 +522,21 @@ async fn test_a_rate_limited_key_without_retry_after_rests_for_the_default() {
 
     assert!(
         gateway
-            .classify("sk-one", "a", &ApiRetry::NONE)
+            .classify("a", &ApiRetry::NONE)
             .await
             .is_err()
     );
     tokio::time::advance(Duration::from_secs(10)).await;
     assert!(
         gateway
-            .classify("sk-one", "b", &ApiRetry::NONE)
+            .classify("b", &ApiRetry::NONE)
             .await
             .is_err()
     );
     tokio::time::advance(Duration::from_secs(11)).await;
     assert!(
         gateway
-            .classify("sk-one", "c", &ApiRetry::NONE)
+            .classify("c", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -542,20 +558,19 @@ async fn test_a_key_openai_refused_is_refused_locally_for_a_while() {
 
         assert!(
             gateway
-                .classify("sk-one", "a", &ApiRetry::NONE)
+                .classify("a", &ApiRetry::NONE)
                 .await
                 .is_err()
         );
         assert!(
             gateway
-                .classify("sk-one", "b", &ApiRetry::NONE)
+                .classify("b", &ApiRetry::NONE)
                 .await
                 .is_err()
         );
         assert_eq!(api.call_count(), 1, "{refusal:?}: not sent again");
         assert!(
-            gateway
-                .classify("sk-two", "c", &ApiRetry::NONE)
+            judge(&gateway, "sk-two", "c", &ApiRetry::NONE)
                 .await
                 .is_ok()
         );
@@ -564,7 +579,7 @@ async fn test_a_key_openai_refused_is_refused_locally_for_a_while() {
 
         assert!(
             gateway
-                .classify("sk-one", "d", &ApiRetry::NONE)
+                .classify("d", &ApiRetry::NONE)
                 .await
                 .is_ok(),
             "{refusal:?}"
@@ -574,22 +589,20 @@ async fn test_a_key_openai_refused_is_refused_locally_for_a_while() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn test_verify_asks_about_a_refused_key_and_a_valid_answer_lifts_the_refusal() {
+async fn test_verify_model_asks_about_a_refused_key_and_a_valid_answer_lifts_the_refusal() {
     let api = FakeApi::new();
-    api.answer("sk-one", vec![Err(OpenAiApiError::Forbidden)]);
+    api.judge_as("sk-owner", vec![Err(OpenRouterApiError::Forbidden)]);
     let gateway = start_gateway(&api, config());
     assert!(
-        gateway
-            .classify("sk-one", "a", &ApiRetry::NONE)
+        judge(&gateway, "sk-owner", "a", &ApiRetry::NONE)
             .await
             .is_err()
     );
 
-    // The owner allowed Moderations on the key and sends the link again.
-    assert_eq!(gateway.verify("sk-one").await, KeyCheck::Valid);
+    // The owner allowed the model on the key and sends the link again.
+    assert_eq!(gateway.verify_model("sk-owner", "m").await, KeyCheck::Valid);
     assert!(
-        gateway
-            .classify("sk-one", "b", &ApiRetry::NONE)
+        judge(&gateway, "sk-owner", "b", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -615,8 +628,7 @@ async fn test_no_more_than_max_in_flight_requests_run_at_once() {
         .map(|i| {
             let gateway = gateway.clone();
             tokio::spawn(async move {
-                gateway
-                    .classify(&format!("sk-{i}"), "text", &ApiRetry::NONE)
+                judge(&gateway, &format!("sk-{i}"), "text", &ApiRetry::NONE)
                     .await
             })
         })
@@ -647,26 +659,26 @@ async fn test_one_key_cannot_take_more_than_its_share_of_the_queue() {
 
     let first = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.classify("sk-one", "1", &ApiRetry::NONE).await })
+        tokio::spawn(async move { gateway.classify("1", &ApiRetry::NONE).await })
     };
     eventually("the first request in flight", || api.call_count() == 1).await;
     let second = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.classify("sk-one", "2", &ApiRetry::NONE).await })
+        tokio::spawn(async move { gateway.classify("2", &ApiRetry::NONE).await })
     };
     tokio::time::sleep(Duration::from_millis(20)).await;
 
     // sk-one already has one job waiting: the next is refused on the spot…
     assert!(
         gateway
-            .classify("sk-one", "3", &ApiRetry::NONE)
+            .classify("3", &ApiRetry::NONE)
             .await
             .is_err()
     );
     // …while another key still gets in line.
     let other = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.classify("sk-two", "4", &ApiRetry::NONE).await })
+        tokio::spawn(async move { judge(&gateway, "sk-two", "4", &ApiRetry::NONE).await })
     };
     tokio::time::sleep(Duration::from_millis(20)).await;
 
@@ -691,21 +703,20 @@ async fn test_key_checks_jump_the_queue() {
 
     let busy = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.classify("sk-busy", "text", &ApiRetry::NONE).await })
+        tokio::spawn(async move { judge(&gateway, "sk-busy", "text", &ApiRetry::NONE).await })
     };
     eventually("the first request in flight", || api.call_count() == 1).await;
     let message = {
         let gateway = gateway.clone();
         tokio::spawn(async move {
-            gateway
-                .classify("sk-message", "text", &ApiRetry::NONE)
+            judge(&gateway, "sk-message", "text", &ApiRetry::NONE)
                 .await
         })
     };
     tokio::time::sleep(Duration::from_millis(20)).await;
     let check = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.verify("sk-owner").await })
+        tokio::spawn(async move { gateway.verify_model("sk-owner", "m").await })
     };
     tokio::time::sleep(Duration::from_millis(20)).await;
 
@@ -729,7 +740,7 @@ async fn test_classify_gives_up_at_its_deadline() {
 
     let result = tokio::time::timeout(
         Duration::from_secs(5),
-        gateway.classify("sk-one", "text", &ApiRetry::NONE),
+        gateway.classify("text", &ApiRetry::NONE),
     )
     .await
     .expect("classify must not outlive its deadline");
@@ -750,12 +761,11 @@ async fn test_a_job_that_waited_past_its_deadline_is_never_sent() {
 
     let first = {
         let gateway = gateway.clone();
-        tokio::spawn(async move { gateway.classify("sk-one", "text", &ApiRetry::NONE).await })
+        tokio::spawn(async move { gateway.classify("text", &ApiRetry::NONE).await })
     };
     eventually("the first request in flight", || api.call_count() == 1).await;
     assert!(
-        gateway
-            .classify("sk-two", "text", &ApiRetry::NONE)
+        judge(&gateway, "sk-two", "text", &ApiRetry::NONE)
             .await
             .is_err()
     );
@@ -939,8 +949,7 @@ async fn test_an_openrouter_key_is_paced_like_any_other() {
     );
     // An OpenAI key is a bucket of its own.
     assert!(
-        gateway
-            .classify("sk-openai", "c", &ApiRetry::NONE)
+        judge(&gateway, "sk-openai", "c", &ApiRetry::NONE)
             .await
             .is_ok()
     );
@@ -1076,21 +1085,6 @@ async fn test_verify_model_retries_a_transient_failure_once() {
     );
 }
 
-#[tokio::test(start_paused = true)]
-async fn test_a_moderation_key_check_does_not_read_400_as_a_model_problem() {
-    // Only a model check has a model to blame.
-    let api = FakeApi::new();
-    api.answer(
-        "sk-one",
-        vec![
-            Err(OpenAiApiError::Server { status: 400 }),
-            Err(OpenAiApiError::Server { status: 400 }),
-        ],
-    );
-    let gateway = start_gateway(&api, config());
-    assert_eq!(gateway.verify("sk-one").await, KeyCheck::Unreachable);
-}
-
 // ---------------------------------------------------------------------------
 // Retries
 // ---------------------------------------------------------------------------
@@ -1113,7 +1107,7 @@ async fn test_a_transient_failure_is_tried_again_up_to_the_owners_attempts() {
     };
 
     let started = tokio::time::Instant::now();
-    gateway.classify("sk-one", "text", &retry).await.unwrap();
+    gateway.classify("text", &retry).await.unwrap();
 
     assert_eq!(api.call_count(), 3);
     assert!(started.elapsed() >= Duration::from_secs(4));
@@ -1132,7 +1126,7 @@ async fn test_the_last_attempt_fails_for_good() {
         retry_delay_seconds: 0,
     };
 
-    assert!(gateway.classify("sk-one", "text", &retry).await.is_err());
+    assert!(gateway.classify("text", &retry).await.is_err());
     assert_eq!(api.call_count(), 2);
 }
 
@@ -1146,6 +1140,6 @@ async fn test_a_failure_that_cannot_pass_is_not_tried_again() {
         retry_delay_seconds: 0,
     };
 
-    assert!(gateway.classify("sk-one", "text", &retry).await.is_err());
+    assert!(gateway.classify("text", &retry).await.is_err());
     assert_eq!(api.call_count(), 1);
 }

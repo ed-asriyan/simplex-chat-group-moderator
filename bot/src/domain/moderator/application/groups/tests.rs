@@ -12,7 +12,7 @@ use crate::domain::moderator::ports::conditions::{
 use crate::domain::moderator::ports::{
     CategoryTrigger, Err, Group, GroupAdministration, GroupConfig, GroupId, KeyCheck,
     MessengerGroup, MessengerGroupId, ModerationAction, ModerationRepository, ModerationRule,
-    OpenAi, OpenAiCategoryTriggers, OpenAiModerationResult, OpenRouter,
+    OpenAiCategoryTriggers, OpenRouter,
     OpenRouterInstructionVerdict, OwnedModerationRule, UserId,
 };
 use crate::domain::moderator::rules::ModerationCondition;
@@ -50,22 +50,6 @@ impl<T: GroupAdministration> SaveRules for T {
 struct UnusedKeyVerifier;
 
 #[async_trait]
-impl OpenAi for UnusedKeyVerifier {
-    async fn classify(
-        &self,
-        _api_key: &str,
-        _text: &str,
-        _retry: &crate::domain::moderator::ports::ApiRetry,
-    ) -> Result<OpenAiModerationResult, Err> {
-        panic!("no message is moderated while saving rules")
-    }
-
-    async fn verify(&self, _api_key: &str) -> KeyCheck {
-        panic!("OpenAI was asked about a key although no rule carries one")
-    }
-}
-
-#[async_trait]
 impl OpenRouter for UnusedKeyVerifier {
     async fn matches_instruction(
         &self,
@@ -96,7 +80,6 @@ fn app_owning_group(group_id: GroupId, owner_id: UserId) -> GroupAdministrationA
             rules: vec![],
         }),
         Arc::new(MockGroupModerator::default()),
-        Arc::new(UnusedKeyVerifier),
         Arc::new(UnusedKeyVerifier),
     )
 }
@@ -247,26 +230,6 @@ impl FakeKeyVerifier {
 }
 
 #[async_trait]
-impl OpenAi for FakeKeyVerifier {
-    async fn classify(
-        &self,
-        _api_key: &str,
-        _text: &str,
-        _retry: &crate::domain::moderator::ports::ApiRetry,
-    ) -> Result<OpenAiModerationResult, Err> {
-        panic!("no message is moderated while saving rules")
-    }
-
-    async fn verify(&self, api_key: &str) -> KeyCheck {
-        self.asked.lock().unwrap().push(api_key.to_string());
-        self.answers
-            .get(api_key)
-            .copied()
-            .unwrap_or(KeyCheck::Valid)
-    }
-}
-
-#[async_trait]
 impl OpenRouter for FakeKeyVerifier {
     async fn matches_instruction(
         &self,
@@ -351,14 +314,14 @@ fn app_with(
         repository.clone(),
         Arc::new(MockGroupModerator::default()),
         verifier.clone(),
-        verifier.clone(),
     )
 }
 
-fn openai_condition(api_key: &str) -> ModerationCondition {
+/// A model on OpenRouter the instruction tests ask.
+const MODEL: &str = "openai/gpt-4o-mini";
+
+fn openai_condition() -> ModerationCondition {
     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-        retry: Default::default(),
-        api_key: api_key.to_string(),
         triggers: OpenAiCategoryTriggers {
             hate: CategoryTrigger::OpenAiDecides,
             ..Default::default()
@@ -436,65 +399,20 @@ async fn test_an_invalid_rule_keeps_the_configuration_from_being_saved() {
     assert!(repository.saved_config().is_none());
 }
 
-#[tokio::test]
-async fn test_a_key_openai_accepts_is_saved() {
-    let repository = Arc::new(SavingRepository::default());
-    let verifier = FakeKeyVerifier::answering(&[]);
-    let rules = vec![moderate_when(openai_condition("sk-good"))];
-
-    app_with(&repository, &verifier)
-        .save_rules(100, 10, rules.clone())
-        .await
-        .unwrap();
-
-    assert_eq!(verifier.asked(), vec!["sk-good"]);
-    assert_eq!(repository.saved(), Some(rules));
-}
-
-#[tokio::test]
-async fn test_a_key_openai_does_not_accept_is_not_saved_and_the_owner_is_told_why() {
-    let cases = [
-        (KeyCheck::Rejected, "rejected"),
-        (KeyCheck::Forbidden, "Moderations"),
-        (KeyCheck::QuotaExceeded, "quota"),
-        (KeyCheck::Unreachable, "reach OpenAI"),
-    ];
-    let key = "sk-proj-secret-part-WXYZ";
-    for (check, says) in cases {
-        let repository = Arc::new(SavingRepository::default());
-        let verifier = FakeKeyVerifier::answering(&[(key, check)]);
-
-        let err = app_with(&repository, &verifier)
-            .save_rules(100, 10, vec![moderate_when(openai_condition(key))])
-            .await
-            .expect_err("the rules must not be saved")
-            .to_string();
-
-        assert!(err.contains(says), "{check:?}: unexpected error: {err}");
-        // The owner can tell which key it was by its last characters; the
-        // error, which lands in the chat and the logs, never carries the key.
-        assert!(err.contains("WXYZ"), "{check:?}: no hint of the key: {err}");
-        assert!(
-            !err.contains(key),
-            "{check:?}: the error leaks the key: {err}"
-        );
-        assert_eq!(repository.saved(), None, "{check:?}");
-    }
-}
-
+// US-C4
 #[tokio::test]
 async fn test_every_distinct_key_is_asked_about_once_wherever_it_sits() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
     let rules = vec![
-        moderate_when(openai_condition("sk-one")),
+        moderate_when(instructed("sk-one", MODEL)),
         moderate_when(ModerationCondition::All {
             conditions: vec![
                 ModerationCondition::ContainsWords(ContainsWords {
                     keywords: vec!["crypto".to_string()],
                 }),
                 ModerationCondition::Not {
-                    condition: Box::new(openai_condition("sk-two")),
+                    condition: Box::new(instructed("sk-two", MODEL)),
                 },
             ],
         }),
@@ -502,7 +420,7 @@ async fn test_every_distinct_key_is_asked_about_once_wherever_it_sits() {
             vec![ModerationAction::KickAuthor(KickAuthor {
                 delete_all_messages: false,
             })],
-            openai_condition("sk-one"),
+            instructed("sk-one", MODEL),
         ),
     ];
 
@@ -511,16 +429,17 @@ async fn test_every_distinct_key_is_asked_about_once_wherever_it_sits() {
         .await
         .unwrap();
 
-    assert_eq!(verifier.asked(), vec!["sk-one", "sk-two"]);
+    assert_eq!(verifier.asked(), vec!["sk-one@openai/gpt-4o-mini", "sk-two@openai/gpt-4o-mini"]);
 }
 
+// US-C4
 #[tokio::test]
 async fn test_one_bad_key_keeps_the_whole_rule_set_from_being_saved() {
     let repository = Arc::new(SavingRepository::default());
-    let verifier = FakeKeyVerifier::answering(&[("sk-bad", KeyCheck::Rejected)]);
+    let verifier = FakeKeyVerifier::answering(&[("sk-bad@openai/gpt-4o-mini", KeyCheck::Rejected)]);
     let rules = vec![
-        moderate_when(openai_condition("sk-good")),
-        moderate_when(openai_condition("sk-bad")),
+        moderate_when(instructed("sk-good", MODEL)),
+        moderate_when(instructed("sk-bad", MODEL)),
     ];
 
     assert!(
@@ -532,35 +451,30 @@ async fn test_one_bad_key_keeps_the_whole_rule_set_from_being_saved() {
     assert_eq!(repository.saved(), None);
 }
 
+// US-E25, US-C4: the owner carries no key for it, so nobody is asked about one.
 #[tokio::test]
-async fn test_the_key_is_checked_as_it_will_be_stored() {
+async fn test_a_flagged_by_openai_omni_condition_is_saved_without_checking_any_key() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
 
     app_with(&repository, &verifier)
-        .save_rules(
-            100,
-            10,
-            vec![moderate_when(openai_condition("  sk-good \n"))],
-        )
+        .save_rules(100, 10, vec![moderate_when(openai_condition())])
         .await
         .unwrap();
 
-    assert_eq!(verifier.asked(), vec!["sk-good"]);
+    assert!(verifier.asked().is_empty());
     assert_eq!(
         repository.saved(),
-        Some(vec![moderate_when(openai_condition("sk-good"))])
+        Some(vec![moderate_when(openai_condition())])
     );
 }
 
 #[tokio::test]
-async fn test_a_malformed_condition_is_rejected_before_openai_is_asked() {
+async fn test_a_malformed_condition_is_rejected_before_any_key_is_checked() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
     let every_category_off =
         ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-            retry: Default::default(),
-            api_key: "sk-good".to_string(),
             triggers: OpenAiCategoryTriggers::default(),
         });
 
@@ -579,7 +493,7 @@ async fn test_a_malformed_condition_is_rejected_before_openai_is_asked() {
 }
 
 #[tokio::test]
-async fn test_rules_without_a_key_never_ask_openai() {
+async fn test_rules_without_a_key_never_ask_a_provider() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
 
@@ -601,13 +515,17 @@ async fn test_rules_without_a_key_never_ask_openai() {
 }
 
 #[tokio::test]
-async fn test_a_non_owner_never_gets_openai_asked_about_a_key() {
+async fn test_a_non_owner_never_gets_openrouter_asked_about_a_key() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
 
     assert!(
         app_with(&repository, &verifier)
-            .save_rules(999, 10, vec![moderate_when(openai_condition("sk-good"))])
+            .save_rules(
+                999,
+                10,
+                vec![moderate_when(instructed("sk-good", "openai/gpt-4o-mini"))],
+            )
             .await
             .is_err()
     );
@@ -616,7 +534,6 @@ async fn test_a_non_owner_never_gets_openai_asked_about_a_key() {
 
 fn instructed(api_key: &str, model: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOpenRouterInstruction(FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: model.to_string(),
         instruction: "Block crypto ads.".to_string(),
@@ -649,9 +566,6 @@ async fn test_each_distinct_key_and_model_pair_is_checked_once() {
             condition: Box::new(instructed("sk-one", "openai/gpt-4o-mini")),
         }),
         moderate_when(instructed("sk-one", "openai/gpt-4.1-mini")),
-        // The same key used for moderation is a separate check: another
-        // provider altogether.
-        moderate_when(openai_condition("sk-one")),
     ];
 
     app_with(&repository, &verifier)
@@ -662,7 +576,6 @@ async fn test_each_distinct_key_and_model_pair_is_checked_once() {
     assert_eq!(
         verifier.asked(),
         vec![
-            "sk-one",
             "sk-one@openai/gpt-4.1-mini",
             "sk-one@openai/gpt-4o-mini"
         ]
@@ -733,7 +646,6 @@ async fn test_a_joined_group_is_the_inviters() {
             rules: vec![],
         }),
         Arc::new(MockGroupModerator::default()),
-        Arc::new(UnusedKeyVerifier),
         Arc::new(UnusedKeyVerifier),
     );
     let invited = MessengerGroup {

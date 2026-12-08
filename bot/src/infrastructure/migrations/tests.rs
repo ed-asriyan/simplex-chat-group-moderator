@@ -20,7 +20,7 @@ async fn test_migrations_apply_successfully() {
     let version: i64 = guard
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 39);
+    assert_eq!(version, 40);
 }
 
 /// 0037 gives every rule a trigger, an optional name and a switch. A rule stored
@@ -759,8 +759,6 @@ async fn test_0031_renames_the_openai_moderation_condition_to_omni() {
     assert_eq!(
         RuleDraft::from(rules[0].clone()).condition.unwrap(),
         ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-            retry: Default::default(),
-            api_key: "sk-proj-abc".to_string(),
             triggers: OpenAiCategoryTriggers {
                 hate: CategoryTrigger::OpenAiDecides,
                 violence: CategoryTrigger::MinScorePercent(80),
@@ -815,7 +813,7 @@ async fn test_0033_moves_the_openai_instruction_condition_to_openrouter() {
         crate::infrastructure::adapters::moderator_repo_sqlite::SqliteModerationRepository::new(
             conn.clone(),
         );
-    use crate::domain::moderator::ports::{ApiRetry, ModerationCondition};
+    use crate::domain::moderator::ports::ModerationCondition;
     let rules = repo.get_group_rules(&8).await.unwrap();
     assert_eq!(
         RuleDraft::from(rules[0].clone()).condition.unwrap(),
@@ -824,10 +822,6 @@ async fn test_0033_moves_the_openai_instruction_condition_to_openrouter() {
             model: "openai/gpt-4.1-mini".to_string(),
             instruction: "Match ads.".to_string(),
             context_messages: 0,
-            retry: ApiRetry {
-                max_attempts: 2,
-                retry_delay_seconds: 4,
-            },
         })
     );
 
@@ -844,6 +838,91 @@ async fn test_0033_moves_the_openai_instruction_condition_to_openrouter() {
         )
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// 0040 takes the owner's settings off the AI conditions (US-E25, US-E26): the
+/// OpenAI key an owner entered is deleted, the categories stay, and the retry
+/// settings go from both conditions while the rest of the OpenRouter condition,
+/// its key included, stays.
+#[tokio::test]
+async fn test_0040_deletes_the_openai_keys_and_the_retry_settings_and_keeps_the_rest() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    apply_through(&mut conn, 39).unwrap();
+    conn.execute_batch(
+        "INSERT INTO moderation_groups (group_id, messenger_group_id, owner_id, group_name)
+              VALUES (8, 800, 80, 'Group');
+         INSERT INTO moderation_rules (id, group_id, rank) VALUES (1, 8, 0);
+         INSERT INTO moderation_actions (id, rule_id, rank, type)
+              VALUES (1, 1, 0, 'ModerateMessage');
+         INSERT INTO moderation_action__moderate_message (action_id) VALUES (1);
+         INSERT INTO moderation_conditions (id, rule_id, parent_id, rank, type)
+              VALUES (1, 1, NULL, 0, 'All'),
+                     (2, 1, 1, 0, 'FlaggedByOmniModeration'),
+                     (3, 1, 1, 1, 'FlaggedByOpenRouterInstruction');
+         INSERT INTO moderation_condition__flagged_by_omni_moderation
+              (condition_id, api_key, max_attempts, retry_delay_seconds)
+              VALUES (2, 'sk-proj-secret', 2, 4);
+         INSERT INTO moderation_condition__flagged_by_omni_moderation__categories
+              (condition_id, category, min_score_percent)
+              VALUES (2, 'hate', NULL), (2, 'violence', 80);
+         INSERT INTO moderation_condition__flagged_by_openrouter_instruction
+              (condition_id, api_key, model, instruction, context_messages, max_attempts, retry_delay_seconds)
+              VALUES (3, 'sk-or-v1-abc', 'openai/gpt-4o-mini', 'Match ads.', 2, 5, 7);",
+    )
+    .unwrap();
+
+    apply(&mut conn).unwrap();
+
+    let omni_tables: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name = 'moderation_condition__flagged_by_omni_moderation'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(omni_tables, 0, "the OpenAI keys are deleted with their table");
+    let categories: Vec<(String, Option<i64>)> = conn
+        .prepare(
+            "SELECT category, min_score_percent
+               FROM moderation_condition__flagged_by_omni_moderation__categories
+              ORDER BY category",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        categories,
+        vec![("hate".to_string(), None), ("violence".to_string(), Some(80))]
+    );
+    let instruction: (String, String, String, i64) = conn
+        .query_row(
+            "SELECT api_key, model, instruction, context_messages
+               FROM moderation_condition__flagged_by_openrouter_instruction",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        instruction,
+        (
+            "sk-or-v1-abc".to_string(),
+            "openai/gpt-4o-mini".to_string(),
+            "Match ads.".to_string(),
+            2
+        )
+    );
+    let retry_columns: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('moderation_condition__flagged_by_openrouter_instruction')
+              WHERE name IN ('max_attempts', 'retry_delay_seconds')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(retry_columns, 0);
 }
 
 /// 0027 gives `SetAuthorObserver` a duration. Restrictions saved before it

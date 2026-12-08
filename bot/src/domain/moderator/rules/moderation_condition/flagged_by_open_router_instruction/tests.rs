@@ -9,7 +9,6 @@ fn err_of(condition: &mut impl Condition) -> String {
 
 fn instructed(api_key: &str, model: &str, instruction: &str) -> FlaggedByOpenRouterInstruction {
     FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: model.to_string(),
         instruction: instruction.to_string(),
@@ -49,32 +48,6 @@ fn test_openrouter_instruction_accepts_every_listed_model_and_nothing_else() {
             err.contains("cannot use the model") && err.contains("openai/gpt-4o-mini"),
             "{model:?}: unexpected error: {err}"
         );
-    }
-}
-
-#[test]
-fn test_api_retry_settings_are_capped() {
-    use crate::domain::moderator::ports::ApiRetry;
-    for (max_attempts, retry_delay_seconds) in [(1, 0), (5, 10), (3, 1)] {
-        let mut condition = instructed("sk-proj-abc", "openai/gpt-4o-mini", "Block ads.");
-        condition.retry = ApiRetry {
-            max_attempts,
-            retry_delay_seconds,
-        };
-        condition.normalize_and_validate().unwrap();
-    }
-    for (max_attempts, retry_delay_seconds, expected) in [
-        (0, 1, "between 1 and 5 attempts"),
-        (6, 1, "between 1 and 5 attempts"),
-        (3, 11, "at most 10 seconds"),
-    ] {
-        let mut condition = instructed("sk-proj-abc", "openai/gpt-4o-mini", "Block ads.");
-        condition.retry = ApiRetry {
-            max_attempts,
-            retry_delay_seconds,
-        };
-        let err = err_of(&mut condition);
-        assert!(err.contains(expected), "{err}");
     }
 }
 

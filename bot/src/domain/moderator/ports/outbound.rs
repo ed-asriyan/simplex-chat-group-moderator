@@ -345,35 +345,32 @@ pub trait GroupMessageHistoryRepository: Send + Sync {
     ) -> Result<Vec<RecentGroupMessage>, Err>;
 }
 
-/// Outbound port: what the moderator asks OpenAI, always with the owner's own
-/// key: verdicts from the moderation model.
+/// Outbound port: what the moderator asks OpenAI, always with the key of the
+/// bot's operator, which the implementation holds and no caller passes or
+/// sees (US-E25): verdicts from the moderation model.
 ///
-/// An `Err` from `classify` means there is no verdict — OpenAI was
-/// unreachable, refused the key, rate limited it, or the request waited too
-/// long — and callers treat it as "no match": a failing provider must not stop
-/// the rest of moderation.
-///
-/// `verify` is asked when an owner saves rules.
+/// An `Err` from `classify` means there is no verdict — the operator has set
+/// up no key, OpenAI was unreachable, refused the key, rate limited it, or the
+/// request waited too long — and callers treat it as "no match": a failing
+/// provider must not stop the rest of moderation.
 #[async_trait]
 pub trait OpenAi: Send + Sync {
+    /// The moderation model's verdict on `text`, the call tried as `retry`
+    /// says (US-E25).
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err>;
-
-    /// Whether a key can call the moderation endpoint.
-    async fn verify(&self, api_key: &str) -> KeyCheck;
 }
 
 /// Outbound port: what the moderator asks OpenRouter, always with the owner's
-/// own key: verdicts from a model following the owner's instruction.
+/// own key: verdicts from a model following the owner's instruction (US-E26).
 ///
 /// An `Err` from `matches_instruction` means there is no verdict, exactly as
 /// for [`OpenAi::classify`], and callers treat it as "no match".
 ///
-/// `verify_model` is asked when an owner saves rules.
+/// `verify_model` is asked when an owner saves rules (US-C4).
 #[async_trait]
 pub trait OpenRouter: Send + Sync {
     /// Whether `model`, given the owner's `instruction`, says `text`, written

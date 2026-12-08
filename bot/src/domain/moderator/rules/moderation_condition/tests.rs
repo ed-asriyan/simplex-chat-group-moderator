@@ -358,7 +358,6 @@ fn test_parameterless_conditions_round_trip_through_json() {
 
 fn instructed(api_key: &str, model: &str, instruction: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOpenRouterInstruction(FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: model.to_string(),
         instruction: instruction.to_string(),
