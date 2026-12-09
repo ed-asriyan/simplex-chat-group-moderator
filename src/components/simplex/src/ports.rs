@@ -107,11 +107,14 @@ pub enum GroupMemberRole {
 
 #[async_trait]
 pub trait Inbound: Send + Sync {
-    /// The direct chats' events that came since the last call. Fails once
-    /// SimpleX is gone.
+    /// The direct chats' events waiting at the head of the events, in the
+    /// order they came: none while a group's event came before them, so the
+    /// two takes, called in turn, hand every event out in the order it came.
+    /// Fails once SimpleX is gone and nothing is left.
     async fn take_direct_events(&self) -> Result<Vec<DirectEvent>, Err>;
-    /// The groups' events that came since the last call. Fails once SimpleX
-    /// is gone.
+    /// The groups' events waiting at the head of the events, in the order they
+    /// came: none while a direct chat's event came before them. Fails once
+    /// SimpleX is gone and nothing is left.
     async fn take_group_events(&self) -> Result<Vec<GroupEvent>, Err>;
 
     async fn send_dm(&self, user_id: UserId, text: String) -> Result<(), Err>;

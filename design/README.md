@@ -40,7 +40,7 @@ flowchart LR
 ```
 
 ### Time
-`moderator` never reads a clock. The moderation path runs at the message's own time (`GroupMessage.timestamp`), a join at the time of the join (`MemberJoin.timestamp`); the restores and the purge of `activity` run at the time of the schedule's tick. The schedule (`src/apps/bot/src/schedule.rs`) runs every driver in one loop, one at a time: the restores at start-up and every minute, the purge at start-up and every hour, and in between the direct chats' events, then the groups', every 100 ms. So a message is never checked against a group halfway through being forgotten, or a member halfway through being restored. The loop ends at Ctrl-C, or when SimpleX's events fail, which they do once SimpleX is gone: the process then ends, and its supervisor starts it again.
+`moderator` never reads a clock. The moderation path runs at the message's own time (`GroupMessage.timestamp`), a join at the time of the join (`MemberJoin.timestamp`); the restores and the purge of `activity` run at the time of the schedule's tick. The schedule (`src/apps/bot/src/schedule.rs`) runs every driver in one loop, one at a time: the restores at start-up and every minute, the purge at start-up and every hour, and in between the direct chats' events, then the groups', every 100 ms. Each take hands out only the events of its kind at the head of SimpleX's, so the bot handles them in the order they came — an owner's new rules never reach it before a join that came first — and a switch from one kind to the other waits for the next tick. So a message is never checked against a group halfway through being forgotten, or a member halfway through being restored. The loop ends at Ctrl-C, or when SimpleX's events fail, which they do once SimpleX is gone: the process then ends, and its supervisor starts it again.
 
 ### Persistence
 Persistence is `storage`'s, and it lives in two places only:
@@ -163,7 +163,7 @@ Memory only: the counters are `sliding_window_counter.rs`, a per-key counter wit
 
 **Not responsible for:** what any of it means.
 
-**Inbound:** `take_direct_events`, `take_group_events` (what has come in since the last take; an error once SimpleX is gone), `send_dm`, `delete_message`, `kick_member`, `send_member_message`, `set_member_role`, `join_group`.
+**Inbound:** `take_direct_events`, `take_group_events` (what has come in, in one queue in the order it came, each take handing out only the events of its kind at the head of it; an error once SimpleX is gone and nothing is left), `send_dm`, `delete_message`, `kick_member`, `send_member_message`, `set_member_role`, `join_group`.
 
 ### `webeditor` — the rules editor
 **Responsible for:** showing and editing a group's configuration in the browser, from the link's hash; the review of the changes, and the link that carries them back; editing with an AI chat the owner already uses; JSON import and export.

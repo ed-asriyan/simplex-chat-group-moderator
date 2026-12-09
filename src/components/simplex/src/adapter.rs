@@ -1,6 +1,8 @@
-//! SimpleX as the bot's messenger: sends through the driver, and sorts its
-//! events into the direct chats' and the groups'. Each kind waits in its own
-//! queue until it is taken, so taking one never loses the other. A person
+//! SimpleX as the bot's messenger: sends through the driver, and hands its
+//! events out as the direct chats' and the groups'. They wait in one queue, in
+//! the order they came, and a take hands out only the events of its kind at
+//! the head of the queue: an owner's new rules never reach the bot before a
+//! join that came first, nor a join before them. A person
 //! who connects is a `/start`, since SimpleX has no such command [US-A1]; a
 //! person who deletes the chat is only logged.
 
@@ -18,11 +20,56 @@ use crate::ports::{
     MemberJoin, Message, MessageId, MessengerGroup, MessengerGroupId, UserId,
 };
 
+enum Queued {
+    Direct(DirectEvent),
+    Group(GroupEvent),
+}
+
 #[derive(Default)]
 struct Queues {
-    direct: VecDeque<DirectEvent>,
-    group: VecDeque<GroupEvent>,
+    events: VecDeque<Queued>,
     ended: bool,
+}
+
+impl Queues {
+    fn direct(&mut self, event: DirectEvent) {
+        self.events.push_back(Queued::Direct(event));
+    }
+
+    fn group(&mut self, event: GroupEvent) {
+        self.events.push_back(Queued::Group(event));
+    }
+
+    fn ended(&self) -> Result<(), Err> {
+        if self.ended && self.events.is_empty() {
+            return Err("SimpleX's event stream ended".into());
+        }
+        Ok(())
+    }
+
+    /// The direct chats' events at the head of the queue.
+    fn take_direct(&mut self) -> Result<Vec<DirectEvent>, Err> {
+        self.ended()?;
+        let mut taken = Vec::new();
+        while let Some(Queued::Direct(_)) = self.events.front() {
+            if let Some(Queued::Direct(event)) = self.events.pop_front() {
+                taken.push(event);
+            }
+        }
+        Ok(taken)
+    }
+
+    /// The groups' events at the head of the queue.
+    fn take_group(&mut self) -> Result<Vec<GroupEvent>, Err> {
+        self.ended()?;
+        let mut taken = Vec::new();
+        while let Some(Queued::Group(_)) = self.events.front() {
+            if let Some(Queued::Group(event)) = self.events.pop_front() {
+                taken.push(event);
+            }
+        }
+        Ok(taken)
+    }
 }
 
 pub struct SimplexAdapter {
@@ -50,7 +97,7 @@ impl SimplexAdapter {
         })
     }
 
-    /// Moves every event that came into its queue.
+    /// Moves every event that came into the queue.
     async fn sort(&self) -> tokio::sync::MutexGuard<'_, Queues> {
         let mut events = self.events.lock().await;
         let mut queues = self.queues.lock().await;
@@ -61,22 +108,20 @@ impl SimplexAdapter {
                         user_id,
                         text,
                         reply_message_text,
-                    } => queues.direct.push_back(DirectEvent::Message {
+                    } => queues.direct(DirectEvent::Message {
                         user_id,
                         message: Message {
                             text,
                             reply_to_message: reply_message_text,
                         },
                     }),
-                    SimplexEvent::Connected { user_id } => {
-                        queues.direct.push_back(DirectEvent::Message {
-                            user_id,
-                            message: Message {
-                                text: "/start".to_string(),
-                                reply_to_message: None,
-                            },
-                        })
-                    }
+                    SimplexEvent::Connected { user_id } => queues.direct(DirectEvent::Message {
+                        user_id,
+                        message: Message {
+                            text: "/start".to_string(),
+                            reply_to_message: None,
+                        },
+                    }),
                     SimplexEvent::Disconnected { user_id } => {
                         log::info!("user disconnected: {user_id}");
                     }
@@ -85,7 +130,7 @@ impl SimplexAdapter {
                         group_id,
                         group_name,
                         is_moderator_or_higher,
-                    } => queues.direct.push_back(DirectEvent::GroupInvitation {
+                    } => queues.direct(DirectEvent::GroupInvitation {
                         user_id,
                         invitation: GroupInvitation {
                             group_id,
@@ -105,23 +150,21 @@ impl SimplexAdapter {
                         attachment,
                         author_joined_at,
                         is_edit,
-                    } => queues
-                        .group
-                        .push_back(GroupEvent::MessagePosted(GroupMessage {
-                            group: MessengerGroup {
-                                id: group_id,
-                                name: group_name,
-                            },
-                            message_id,
-                            author_id,
-                            author_name,
-                            author_full_name,
-                            text,
-                            attachment,
-                            timestamp,
-                            author_joined_at,
-                            is_edit,
-                        })),
+                    } => queues.group(GroupEvent::MessagePosted(GroupMessage {
+                        group: MessengerGroup {
+                            id: group_id,
+                            name: group_name,
+                        },
+                        message_id,
+                        author_id,
+                        author_name,
+                        author_full_name,
+                        text,
+                        attachment,
+                        timestamp,
+                        author_joined_at,
+                        is_edit,
+                    })),
                     SimplexEvent::MemberJoined {
                         group_id,
                         group_name,
@@ -129,7 +172,7 @@ impl SimplexAdapter {
                         display_name,
                         full_name,
                         timestamp,
-                    } => queues.group.push_back(GroupEvent::MemberJoined(MemberJoin {
+                    } => queues.group(GroupEvent::MemberJoined(MemberJoin {
                         group: MessengerGroup {
                             id: group_id,
                             name: group_name,
@@ -139,9 +182,9 @@ impl SimplexAdapter {
                         full_name,
                         timestamp,
                     })),
-                    SimplexEvent::RemovedFromGroup { group_id } => queues
-                        .group
-                        .push_back(GroupEvent::RemovedFromGroup { group_id }),
+                    SimplexEvent::RemovedFromGroup { group_id } => {
+                        queues.group(GroupEvent::RemovedFromGroup { group_id })
+                    }
                 },
                 Some(None) => {
                     queues.ended = true;
@@ -153,6 +196,9 @@ impl SimplexAdapter {
     }
 }
 
+#[cfg(test)]
+mod tests;
+
 fn failed(e: impl std::fmt::Display) -> Err {
     e.to_string().into()
 }
@@ -160,19 +206,11 @@ fn failed(e: impl std::fmt::Display) -> Err {
 #[async_trait]
 impl Inbound for SimplexAdapter {
     async fn take_direct_events(&self) -> Result<Vec<DirectEvent>, Err> {
-        let mut queues = self.sort().await;
-        if queues.ended && queues.direct.is_empty() {
-            return Err("SimpleX's event stream ended".into());
-        }
-        Ok(queues.direct.drain(..).collect())
+        self.sort().await.take_direct()
     }
 
     async fn take_group_events(&self) -> Result<Vec<GroupEvent>, Err> {
-        let mut queues = self.sort().await;
-        if queues.ended && queues.group.is_empty() {
-            return Err("SimpleX's event stream ended".into());
-        }
-        Ok(queues.group.drain(..).collect())
+        self.sort().await.take_group()
     }
 
     async fn send_dm(&self, user_id: UserId, text: String) -> Result<(), Err> {

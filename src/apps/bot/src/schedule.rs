@@ -25,7 +25,9 @@ const RESTORES_EVERY: Duration = Duration::from_secs(60);
 const PURGE_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// The clocks at start-up and on their schedules after, and in between the
-/// direct chats' events, then the groups'; until Ctrl-C, or until SimpleX's
+/// direct chats' events, then the groups': each take hands out only the events
+/// of its kind at the head of SimpleX's, so they are handled in the order they
+/// came, a switch between the kinds waiting for the next tick; until Ctrl-C, or until SimpleX's
 /// events fail, which they do once SimpleX is gone: the process then ends, and
 /// its supervisor starts it again.
 pub async fn run<M, B, D, A>(
