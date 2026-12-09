@@ -51,7 +51,7 @@ services:
     ports:
       - "127.0.0.1:${E2E_EDITOR_PORT:-18080}:80"
     volumes:
-      - ./webeditor:/usr/share/nginx/html:ro
+      - ./src/components/webeditor:/usr/share/nginx/html:ro
 
   # The tests' browser, in the image of the Playwright the tests run (the
   # harness sets E2E_PLAYWRIGHT_VERSION from e2e/node_modules), so a page

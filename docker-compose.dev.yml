@@ -32,7 +32,7 @@ services:
     ports:
       - "8080:80"
     volumes:
-      - ./webeditor:/usr/share/nginx/html:ro
+      - ./src/components/webeditor:/usr/share/nginx/html:ro
     restart: unless-stopped
 
   # The unit tests, in the image CI runs them in; started only by name.

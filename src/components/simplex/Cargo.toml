@@ -1,0 +1,20 @@
+[package]
+name = "simplex"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-stream.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+futures.workspace = true
+log.workspace = true
+serde_json.workspace = true
+simploxide-client.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
