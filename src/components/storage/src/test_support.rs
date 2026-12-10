@@ -33,9 +33,3 @@ pub fn named(mut rule: RuleDraft, name: &str, on: bool) -> RuleDraft {
     rule.notify = on;
     rule
 }
-
-pub fn switched(mut rule: RuleDraft, enabled: bool, notify: bool) -> RuleDraft {
-    rule.enabled = enabled;
-    rule.notify = notify;
-    rule
-}

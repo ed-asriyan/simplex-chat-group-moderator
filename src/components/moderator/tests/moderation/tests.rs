@@ -1,34 +1,7 @@
-use super::MessageModerationApplication;
-use crate::application::tests::{
-    MockGroupModerator, MockMemberRestoreRepository, MockModerationRepository, PortCall,
-};
-use crate::fakes::FakeGroupCharacterActivity;
-use crate::fakes::FakeGroupLineActivity;
-use crate::fakes::FakeGroupMessageActivity;
-use crate::fakes::FakeGroupMessageHistory;
-use crate::fakes::FakeUserCharacterActivity;
-use crate::fakes::FakeUserLineActivity;
-use crate::fakes::FakeUserMessageActivity;
-use crate::fakes::FakeUserModerationActivity;
-use crate::model::{
-    CategoryTrigger, Err, Group, GroupId, GroupMessage, GroupMessageActivityRepository, KeyCheck,
-    MessageAttachment, MessageId, MessengerGroup, MessengerGroupId, ModerationAction,
-    ModerationEngine, ModerationNotifier, ModerationReport, ModerationRule, OpenAi, OpenAiCategory,
-    OpenAiCategoryTriggers, OpenAiModerationResult, OpenRouter, OpenRouterInstructionVerdict,
-    TriggerEvent, UserCharacterActivityRepository, UserId, UserLineActivityRepository,
-    UserMessageActivityRepository, UserModerationActivityRepository,
-};
-use crate::rules::ModerationCondition;
-use crate::rules::actions::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
-use crate::rules::conditions::{
-    AuthorHitsCharacterRateLimit, AuthorHitsLineRateLimit, AuthorHitsMessageRateLimit,
-    AuthorHitsModerationRateLimit, ContainsWords, ExceedsMaxLines, FlaggedByOmniModeration,
-    FlaggedByOpenRouterInstruction, GroupHitsCharacterRateLimit, GroupHitsLineRateLimit,
-    GroupHitsMessageRateLimit,
-};
-use crate::rules::test_support::{message_rule, switched};
+use crate::world::*;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use moderator::ports::*;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -42,7 +15,7 @@ enum Switches {
 }
 
 impl Switches {
-    fn apply(self, rule: ModerationRule) -> ModerationRule {
+    fn apply(self, rule: RuleDraft) -> RuleDraft {
         match self {
             // A rule is on and tells until it is switched: the rules a test
             // switched itself are left as it set them.
@@ -3500,7 +3473,7 @@ impl OpenAi for UnusedAi {
         &self,
         _api_key: &str,
         _text: &str,
-        _retry: &crate::model::ApiRetry,
+        _retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         panic!("OpenAI was asked about a message no rule sends to it")
     }
@@ -3519,8 +3492,8 @@ impl OpenRouter for UnusedAi {
         _instruction: &str,
         _author_name: &str,
         _text: &str,
-        _context: &[crate::model::InstructionContextMessage],
-        _retry: &crate::model::ApiRetry,
+        _context: &[InstructionContextMessage],
+        _retry: &ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
         panic!("OpenRouter was asked about a message no rule sends to it")
     }
@@ -3542,7 +3515,7 @@ impl OpenAi for ScriptedAi {
         &self,
         _api_key: &str,
         text: &str,
-        _retry: &crate::model::ApiRetry,
+        _retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         self.texts.lock().unwrap().push(text.to_string());
         self.answer.clone().map_err(Err::from)
@@ -3562,8 +3535,8 @@ impl OpenRouter for ScriptedAi {
         _instruction: &str,
         _author_name: &str,
         text: &str,
-        _context: &[crate::model::InstructionContextMessage],
-        _retry: &crate::model::ApiRetry,
+        _context: &[InstructionContextMessage],
+        _retry: &ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
         self.texts.lock().unwrap().push(text.to_string());
         Ok(OpenRouterInstructionVerdict {
@@ -3759,7 +3732,7 @@ impl OpenAi for SpamModel {
         &self,
         _api_key: &str,
         _text: &str,
-        _retry: &crate::model::ApiRetry,
+        _retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         panic!("OpenAI was asked about a message no rule sends to it")
     }
@@ -3774,8 +3747,8 @@ impl OpenRouter for SpamModel {
         _instruction: &str,
         _author_name: &str,
         text: &str,
-        _context: &[crate::model::InstructionContextMessage],
-        _retry: &crate::model::ApiRetry,
+        _context: &[InstructionContextMessage],
+        _retry: &ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
         Ok(OpenRouterInstructionVerdict {
             matches: text.contains("spam"),
@@ -3835,7 +3808,7 @@ fn history_message(message_id: MessageId, text: &str, is_edit: bool) -> GroupMes
 
 /// The texts the history keeps for group 10, oldest first.
 async fn kept_texts(history: &FakeGroupMessageHistory) -> Vec<String> {
-    use crate::model::GroupMessageHistoryRepository;
+    use GroupMessageHistoryRepository;
     history
         .messages_before(&10, &0, 100, Utc::now())
         .await
@@ -4136,10 +4109,6 @@ async fn test_group_counters_not_written_without_a_group_rate_limit_rule() {
 // Someone joins (US-D6), and what a message's notification names (US-D2)
 // ---------------------------------------------------------------------------
 
-use crate::model::{MemberJoin, RuleReason, Trigger, TriggerEvent as Event};
-use crate::rules::conditions::MemberNameContainsWords;
-use crate::rules::test_support::{join_rule, named};
-
 /// What a join test watches: what the group was told, who was notified, and the restores owed.
 struct Watch {
     moderator: Arc<MockGroupModerator>,
@@ -4148,10 +4117,7 @@ struct Watch {
 }
 
 /// The application over a group 10 with `rules`, each switched as `switches` says.
-fn join_app(
-    switches: Switches,
-    rules: Vec<ModerationRule>,
-) -> (MessageModerationApplication, Watch) {
+fn join_app(switches: Switches, rules: Vec<RuleDraft>) -> (MessageModerationApplication, Watch) {
     join_app_with(MockGroupModerator::default(), switches, rules)
 }
 
@@ -4159,7 +4125,7 @@ fn join_app(
 fn join_app_with(
     moderator: MockGroupModerator,
     switches: Switches,
-    rules: Vec<ModerationRule>,
+    rules: Vec<RuleDraft>,
 ) -> (MessageModerationApplication, Watch) {
     let watch = Watch {
         moderator: Arc::new(moderator),
@@ -4205,7 +4171,7 @@ fn joining(name: &str, at: DateTime<Utc>) -> MemberJoin {
     }
 }
 
-fn casino_kick() -> ModerationRule {
+fn casino_kick() -> RuleDraft {
     named(
         join_rule(
             vec![ModerationAction::KickAuthor(KickAuthor {
@@ -4236,7 +4202,7 @@ async fn test_a_join_that_matches_is_acted_on_and_told_in_notifications_mode() {
     );
     let reports = watch.notifier.reports.lock().unwrap();
     assert_eq!(reports.len(), 1);
-    assert_eq!(reports[0].event, Event::MemberJoined);
+    assert_eq!(reports[0].event, TriggerEvent::MemberJoined);
     assert_eq!(reports[0].member_name, "Free Casino Bonus");
     assert_eq!(
         reports[0].performed,
@@ -4368,7 +4334,7 @@ async fn test_a_join_in_an_unknown_group_is_ignored() {
             .lock()
             .unwrap()
             .iter()
-            .all(|r| r.event == Event::MemberJoined)
+            .all(|r| r.event == TriggerEvent::MemberJoined)
     );
 }
 
@@ -4404,7 +4370,7 @@ async fn test_a_message_notification_names_the_author_and_the_rule() {
     assert_eq!(reports.len(), 1);
     assert_eq!(
         reports[0].event,
-        Event::MessagePosted {
+        TriggerEvent::MessagePosted {
             message: "Contains danger here".to_string()
         }
     );
@@ -4446,7 +4412,7 @@ fn danger_rule(
     actions: Vec<ModerationAction>,
     actions_on: bool,
     notifications_on: bool,
-) -> ModerationRule {
+) -> RuleDraft {
     switched(
         named(
             message_rule(

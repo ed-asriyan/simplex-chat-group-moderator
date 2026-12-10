@@ -1,8 +1,11 @@
-use super::*;
+//! A member's moderated messages in a group, kept apart by group and member.
+use crate::world::*;
+use chrono::Utc;
+use std::time::Duration;
 
 #[tokio::test]
 async fn test_in_memory_moderation_activity_record_and_count() {
-    let repo = InMemoryUserModerationActivityRepository::new();
+    let repo = AuthorModerations::new();
     let group_id = 100;
     let user_id = 200;
     let now = Utc::now();
@@ -55,7 +58,7 @@ async fn test_in_memory_moderation_activity_record_and_count() {
 /// delegating to the message activity repository.
 #[tokio::test]
 async fn test_ttl_capped_at_max_retention() {
-    let repo = InMemoryUserModerationActivityRepository::new();
+    let repo = AuthorModerations::new();
     let now = Utc::now();
     let msg_time = now - chrono::Duration::minutes(65);
 

@@ -6,9 +6,6 @@ use crate::model::{
     Err, GroupMemberRole, GroupModerator, MemberRestoreRepository, MemberRestoreRunner,
 };
 
-#[cfg(test)]
-mod tests;
-
 /// How long a restore may keep failing before the bot gives up on it. Long
 /// enough that an outage of the messenger does not strand held members.
 const ABANDON_AFTER_HOURS: i64 = 24;

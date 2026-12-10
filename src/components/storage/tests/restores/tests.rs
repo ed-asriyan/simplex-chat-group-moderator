@@ -1,7 +1,8 @@
-use super::*;
-use crate::migrations;
-use crate::moderator_repo_sqlite::SqliteModerationRepository;
+//! The members owed a restore: what is due, a deadline moved, and a restore dropped by member or by id. [US-F4]
+
+use crate::db::*;
 use chrono::TimeZone;
+use chrono::{DateTime, Utc};
 
 /// A fixed instant, `minutes` past noon.
 fn at(minutes: i64) -> DateTime<Utc> {
@@ -10,14 +11,13 @@ fn at(minutes: i64) -> DateTime<Utc> {
 
 /// A repository over a fresh database with one registered group (messenger id
 /// 900), which is what a restore hangs off.
-async fn repo_with_group() -> SqliteMemberRestoreRepository {
-    let conn = Arc::new(Mutex::new(Connection::open_in_memory().unwrap()));
-    migrations::run(conn.clone()).await.unwrap();
-    SqliteModerationRepository::new(conn.clone())
+async fn repo_with_group() -> Restores {
+    let db = db().await;
+    Repo(db.clone())
         .save_owner(&900, "Restore Group", &90)
         .await
         .unwrap();
-    SqliteMemberRestoreRepository::new(conn)
+    Restores(db.clone())
 }
 
 #[tokio::test]
