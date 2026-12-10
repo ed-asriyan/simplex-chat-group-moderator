@@ -47,11 +47,3 @@ pub fn named(mut rule: ModerationRule, name: &str, on: bool) -> ModerationRule {
     rule.notify = on;
     rule
 }
-
-/// `rule` with its two switches set: its actions (`enabled`) and its
-/// notifications (`notify`).
-pub fn switched(mut rule: ModerationRule, enabled: bool, notify: bool) -> ModerationRule {
-    rule.enabled = enabled;
-    rule.notify = notify;
-    rule
-}

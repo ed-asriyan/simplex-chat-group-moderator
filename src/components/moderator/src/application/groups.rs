@@ -10,9 +10,6 @@ use crate::model::{
     UserId,
 };
 
-#[cfg(test)]
-mod tests;
-
 pub struct GroupAdministrationApplication {
     repository: Arc<dyn ModerationRepository>,
     group_moderator: Arc<dyn GroupModerator>,

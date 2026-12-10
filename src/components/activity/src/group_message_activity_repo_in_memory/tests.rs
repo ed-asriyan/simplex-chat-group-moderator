@@ -1,33 +1,7 @@
-//! What belongs to the *adapter*: that a message weighs 1, that the key is
-//! the group alone (every member adds to the same total), and that the
-//! retention cap is applied. The sliding-window mechanism is tested against the
-//! driver in `drivers::sliding_window_counter`.
+//! What `purge_expired` drops, which only the adapter can see: what no
+//! longer counts, and the keys left with nothing.
 
 use super::*;
-
-#[tokio::test]
-async fn test_members_add_up_and_groups_stay_apart() {
-    let repo = InMemoryGroupMessageActivityRepository::new();
-    let now = Utc::now();
-    let ttl = Duration::from_secs(600);
-    let since = now - chrono::Duration::seconds(60);
-
-    repo.record_message(&1, now - chrono::Duration::seconds(30), ttl)
-        .await
-        .unwrap();
-    repo.record_message(&1, now, ttl).await.unwrap();
-    repo.record_message(&2, now, ttl).await.unwrap();
-
-    assert_eq!(repo.count_messages_since(&1, since, now).await.unwrap(), 2);
-    assert_eq!(
-        repo.count_messages_since(&1, now - chrono::Duration::seconds(20), now)
-            .await
-            .unwrap(),
-        1
-    );
-    assert_eq!(repo.count_messages_since(&2, since, now).await.unwrap(), 1);
-    assert_eq!(repo.count_messages_since(&3, since, now).await.unwrap(), 0);
-}
 
 #[tokio::test]
 async fn test_purge_expired_removes_inactive_groups() {
@@ -44,27 +18,4 @@ async fn test_purge_expired_removes_inactive_groups() {
         .unwrap();
     assert_eq!(removed, 2);
     assert_eq!(repo.active_key_count(), 0);
-}
-
-/// Retention is this adapter's policy: the counter keeps whatever TTL it is
-/// handed, so a caller asking for two hours must still get 60 minutes.
-#[tokio::test]
-async fn test_ttl_capped_at_max_retention() {
-    let repo = InMemoryGroupMessageActivityRepository::new();
-    let now = Utc::now();
-
-    repo.record_message(
-        &1,
-        now - chrono::Duration::minutes(65),
-        Duration::from_secs(120 * 60),
-    )
-    .await
-    .unwrap();
-
-    assert_eq!(
-        repo.count_messages_since(&1, now - chrono::Duration::minutes(70), now)
-            .await
-            .unwrap(),
-        0
-    );
 }

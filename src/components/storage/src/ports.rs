@@ -12,8 +12,9 @@ pub use crate::types::*;
 pub trait Inbound: Send + Sync {
     // ---- the groups and their owners ----
 
-    /// Registers the group to its owner — a group registered again keeps its
-    /// id and rules and takes the new owner and name; the group's own id.
+    /// Registers the group to its owner under a new id of its own, and returns
+    /// it; a group registered already is refused, and keeps its owner, name
+    /// and rules.
     async fn save_owner(
         &self,
         messenger_group_id: MessengerGroupId,

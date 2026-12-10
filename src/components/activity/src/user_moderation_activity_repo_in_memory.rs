@@ -17,13 +17,6 @@ pub struct InMemoryUserModerationActivityRepository {
 }
 
 impl InMemoryUserModerationActivityRepository {
-    #[cfg(test)]
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
-
-impl InMemoryUserModerationActivityRepository {
     pub async fn record_moderated_message(
         &self,
         group_id: &MessengerGroupId,
@@ -49,6 +42,3 @@ impl InMemoryUserModerationActivityRepository {
         self.counter.total(&(*group_id, *user_id), since, now)
     }
 }
-
-#[cfg(test)]
-mod tests;

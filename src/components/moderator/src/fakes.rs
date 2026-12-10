@@ -1,6 +1,6 @@
 //! In-memory fakes of what the moderator records about the members and the
 //! groups — their activity counters and the groups' latest messages — for the
-//! tests of the rules and the use cases. An entry counts while its `ttl` has
+//! tests of the rules. An entry counts while its `ttl` has
 //! not run out, as the outbound port promises; a kept message is dropped a
 //! day after it was posted.
 
@@ -258,14 +258,6 @@ pub struct FakeGroupMessageHistory {
 impl FakeGroupMessageHistory {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// How many groups have a message kept.
-    pub fn active_group_count(&self) -> usize {
-        self.groups
-            .lock()
-            .map(|groups| groups.values().filter(|kept| !kept.is_empty()).count())
-            .unwrap_or_default()
     }
 }
 

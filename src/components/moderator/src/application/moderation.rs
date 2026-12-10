@@ -14,9 +14,6 @@ use crate::rules::{
     record_moderated, record_outcome, should_moderate_join, should_moderate_message,
 };
 
-#[cfg(test)]
-mod tests;
-
 pub struct MessageModerationApplication {
     repository: Arc<dyn ModerationRepository>,
     group_moderator: Arc<dyn GroupModerator>,

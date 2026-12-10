@@ -1,21 +1,9 @@
 //! Saving a group's configuration: conditions are validated, and API keys checked with their
 //! provider (OpenAI or OpenRouter), before anything reaches the repository.
 
-use super::GroupAdministrationApplication;
-use crate::application::tests::{MockGroupModerator, MockModerationRepository};
-use crate::model::{
-    CategoryTrigger, Err, Group, GroupAdministration, GroupConfig, GroupId, KeyCheck,
-    MessengerGroup, MessengerGroupId, ModerationAction, ModerationRepository, ModerationRule,
-    OpenAi, OpenAiCategoryTriggers, OpenAiModerationResult, OpenRouter,
-    OpenRouterInstructionVerdict, UserId,
-};
-use crate::rules::ModerationCondition;
-use crate::rules::actions::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
-use crate::rules::conditions::{
-    ContainsWords, FlaggedByOmniModeration, FlaggedByOpenRouterInstruction,
-};
-use crate::rules::test_support::message_rule;
+use crate::world::*;
 use async_trait::async_trait;
+use moderator::ports::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -27,17 +15,17 @@ trait SaveRules {
         &self,
         user_id: UserId,
         group_id: GroupId,
-        rules: Vec<ModerationRule>,
+        rules: Vec<RuleDraft>,
     ) -> Result<(), Err>;
 }
 
 #[async_trait]
-impl<T: GroupAdministration> SaveRules for T {
+impl SaveRules for GroupAdministrationApplication {
     async fn save_rules(
         &self,
         user_id: UserId,
         group_id: GroupId,
-        rules: Vec<ModerationRule>,
+        rules: Vec<RuleDraft>,
     ) -> Result<(), Err> {
         let config = GroupConfig { rules };
         self.set_group_config(user_id, group_id, config).await
@@ -53,7 +41,7 @@ impl OpenAi for UnusedKeyVerifier {
         &self,
         _api_key: &str,
         _text: &str,
-        _retry: &crate::model::ApiRetry,
+        _retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         panic!("no message is moderated while saving rules")
     }
@@ -72,8 +60,8 @@ impl OpenRouter for UnusedKeyVerifier {
         _instruction: &str,
         _author_name: &str,
         _text: &str,
-        _context: &[crate::model::InstructionContextMessage],
-        _retry: &crate::model::ApiRetry,
+        _context: &[InstructionContextMessage],
+        _retry: &ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
         panic!("no message is moderated while saving rules")
     }
@@ -250,7 +238,7 @@ impl OpenAi for FakeKeyVerifier {
         &self,
         _api_key: &str,
         _text: &str,
-        _retry: &crate::model::ApiRetry,
+        _retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         panic!("no message is moderated while saving rules")
     }
@@ -273,8 +261,8 @@ impl OpenRouter for FakeKeyVerifier {
         _instruction: &str,
         _author_name: &str,
         _text: &str,
-        _context: &[crate::model::InstructionContextMessage],
-        _retry: &crate::model::ApiRetry,
+        _context: &[InstructionContextMessage],
+        _retry: &ApiRetry,
     ) -> Result<OpenRouterInstructionVerdict, Err> {
         panic!("no message is moderated while saving rules")
     }
@@ -294,7 +282,7 @@ struct SavingRepository {
 }
 
 impl SavingRepository {
-    fn saved(&self) -> Option<Vec<ModerationRule>> {
+    fn saved(&self) -> Option<Vec<RuleDraft>> {
         self.saved_config().map(|config| config.rules)
     }
 
@@ -326,7 +314,7 @@ impl ModerationRepository for SavingRepository {
     async fn get_group_rules_by_messenger_id(
         &self,
         _: &MessengerGroupId,
-    ) -> Result<Vec<ModerationRule>, Err> {
+    ) -> Result<Vec<RuleDraft>, Err> {
         Ok(vec![])
     }
     async fn set_group_config(&self, _: &GroupId, config: &GroupConfig) -> Result<(), Err> {
@@ -364,7 +352,7 @@ fn openai_condition(api_key: &str) -> ModerationCondition {
     })
 }
 
-fn moderate_when(condition: ModerationCondition) -> ModerationRule {
+fn moderate_when(condition: ModerationCondition) -> RuleDraft {
     message_rule(
         vec![ModerationAction::ModerateMessage(ModerateMessage {})],
         condition,
@@ -378,7 +366,7 @@ async fn test_every_combination_of_a_rules_switches_is_saved() {
     let repository = Arc::new(SavingRepository::default());
     let verifier = FakeKeyVerifier::answering(&[]);
     let app = app_with(&repository, &verifier);
-    let rules: Vec<ModerationRule> = [(true, true), (false, true), (true, false), (false, false)]
+    let rules: Vec<RuleDraft> = [(true, true), (false, true), (true, false), (false, false)]
         .into_iter()
         .map(|(actions, notifications)| {
             switched(
@@ -725,11 +713,9 @@ async fn test_an_unlisted_model_is_rejected_before_openrouter_is_asked() {
 // US-B1: the one who invited the bot is the group's owner.
 #[tokio::test]
 async fn test_a_joined_group_is_the_inviters() {
+    let repository = Arc::new(Registering::default());
     let app = GroupAdministrationApplication::new(
-        Arc::new(MockModerationRepository {
-            group: None,
-            rules: vec![],
-        }),
+        repository.clone(),
         Arc::new(MockGroupModerator::default()),
         Arc::new(UnusedKeyVerifier),
         Arc::new(UnusedKeyVerifier),
@@ -741,14 +727,101 @@ async fn test_a_joined_group_is_the_inviters() {
 
     let group = app.try_join_group(100, &invited).await.unwrap();
 
-    assert_eq!(group.owner_id, 100);
+    assert_eq!(
+        *repository.registered.lock().unwrap(),
+        vec![(700, "New Group".to_string(), 100)]
+    );
     assert_eq!(group.name, "New Group");
 }
 
-// ---- rules with a trigger, a name and a switch (US-C1, US-C2, US-G13) ----
+// US-B4: an owner's groups, each by the bot's id for it and its name.
+#[tokio::test]
+async fn test_an_owner_gets_their_groups() {
+    let app = app_owning_group(10, 100);
 
-use crate::rules::conditions::MemberNameContainsWords;
-use crate::rules::test_support::{join_rule, named, switched};
+    let groups = app.get_groups(100).await.unwrap();
+
+    assert_eq!(
+        groups,
+        vec![GroupSummary {
+            id: 10,
+            name: "Test Group".to_string(),
+        }]
+    );
+}
+
+// US-B6: a group the bot is removed from is forgotten.
+#[tokio::test]
+async fn test_a_group_the_bot_is_removed_from_is_forgotten() {
+    let repository = Arc::new(Registering::default());
+    let app = GroupAdministrationApplication::new(
+        repository.clone(),
+        Arc::new(MockGroupModerator::default()),
+        Arc::new(UnusedKeyVerifier),
+        Arc::new(UnusedKeyVerifier),
+    );
+
+    app.remove_group(700).await.unwrap();
+
+    assert_eq!(*repository.forgotten.lock().unwrap(), vec![700]);
+}
+
+/// No group yet; remembers each group registered to its owner, and each one
+/// forgotten.
+#[derive(Default)]
+struct Registering {
+    registered: Mutex<Vec<(MessengerGroupId, String, UserId)>>,
+    forgotten: Mutex<Vec<MessengerGroupId>>,
+}
+
+#[async_trait]
+impl ModerationRepository for Registering {
+    async fn save_owner(
+        &self,
+        messenger_group_id: &MessengerGroupId,
+        name: &str,
+        owner_id: &UserId,
+    ) -> Result<GroupId, Err> {
+        self.registered
+            .lock()
+            .unwrap()
+            .push((*messenger_group_id, name.to_string(), *owner_id));
+        Ok(1)
+    }
+    async fn get_owner_by_messenger_id(&self, m: &MessengerGroupId) -> Result<Option<UserId>, Err> {
+        Nothing.get_owner_by_messenger_id(m).await
+    }
+    async fn get_groups_by_owner_id(&self, o: &UserId) -> Result<Vec<Group>, Err> {
+        Nothing.get_groups_by_owner_id(o).await
+    }
+    async fn get_owner_by_id(&self, g: &GroupId) -> Result<Option<UserId>, Err> {
+        Nothing.get_owner_by_id(g).await
+    }
+    async fn set_group_name(&self, m: &MessengerGroupId, n: &str) -> Result<(), Err> {
+        Nothing.set_group_name(m, n).await
+    }
+    async fn get_group_config(&self, g: &GroupId) -> Result<GroupConfig, Err> {
+        Nothing.get_group_config(g).await
+    }
+    async fn get_group_rules_by_messenger_id(
+        &self,
+        m: &MessengerGroupId,
+    ) -> Result<Vec<RuleDraft>, Err> {
+        Nothing.get_group_rules_by_messenger_id(m).await
+    }
+    async fn set_group_config(&self, g: &GroupId, c: &GroupConfig) -> Result<(), Err> {
+        Nothing.set_group_config(g, c).await
+    }
+    async fn delete_group_data(&self, m: &MessengerGroupId) -> Result<(), Err> {
+        self.forgotten.lock().unwrap().push(*m);
+        Ok(())
+    }
+    async fn get_group_by_messenger_id(&self, m: &MessengerGroupId) -> Result<Option<Group>, Err> {
+        Nothing.get_group_by_messenger_id(m).await
+    }
+}
+
+// ---- rules with a trigger, a name and a switch (US-C1, US-C2, US-G13) ----
 
 fn kicking() -> Vec<ModerationAction> {
     vec![ModerationAction::KickAuthor(KickAuthor {
@@ -852,7 +925,7 @@ fn sending(text: &str) -> ModerationAction {
     })
 }
 
-fn spam_rule(actions: Vec<ModerationAction>) -> ModerationRule {
+fn spam_rule(actions: Vec<ModerationAction>) -> RuleDraft {
     message_rule(
         actions,
         ModerationCondition::ContainsWords(ContainsWords {
@@ -907,10 +980,7 @@ async fn test_a_message_to_the_member_is_saved_as_written() {
         .await
         .unwrap();
     let saved = repository.saved_config().unwrap().rules;
-    assert_eq!(
-        crate::rules::RuleDraft::from(saved[0].clone()).actions,
-        vec![sending(text)]
-    );
+    assert_eq!(saved[0].clone().actions, vec![sending(text)]);
 }
 
 // US-F4: a configuration saved is merged the way the bot carries it out: the message
@@ -932,7 +1002,7 @@ async fn test_a_saved_configuration_has_the_message_to_the_member_first_and_once
     .unwrap();
     let saved = repository.saved_config().unwrap().rules;
     assert_eq!(
-        crate::rules::RuleDraft::from(saved[0].clone()).actions,
+        saved[0].clone().actions,
         vec![
             sending("first"),
             ModerationAction::ModerateMessage(ModerateMessage {})

@@ -5,6 +5,9 @@
 //!   its ports (`pub mod ports`) and how to make an instance of it (`pub fn
 //!   new`);
 //! - its ports are two flat lists of functions, `Inbound` and `Outbound`;
+//! - it is tested from outside: its `tests/` reach it only through what it
+//!   shows (the compiler keeps that), and call every function of its
+//!   `Inbound`;
 //! - `moderator` and `bot_dm` are pure: they use only crates of pure
 //!   computation, do no I/O and read no clock — the time is handed in;
 //! - the glue decides nothing: a method of an outbound port is one call of one
@@ -20,6 +23,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use syn::visit::Visit;
 use syn::{Expr, FnArg, ImplItem, Item, Pat, ReturnType, Stmt, Visibility};
 
 fn workspace() -> PathBuf {
@@ -238,6 +242,90 @@ fn a_pure_component_does_no_io_and_reads_no_clock() {
         "a pure component reaches outside:\n{}",
         violations.join("\n")
     );
+}
+
+// ---------- the tests
+
+/// The components no test of their own can make, and why.
+const TESTED_END_TO_END_ONLY: &[(&str, &str)] = &[
+    (
+        "ai",
+        "it asks OpenAI and OpenRouter over HTTP; its queue is tested inside, against scripted APIs",
+    ),
+    (
+        "simplex",
+        "it drives the SimpleX CLI, which only the end-to-end tests run",
+    ),
+];
+
+/// The names of the functions of `trait_name` in the component's ports.
+fn port_functions(component: &str, trait_name: &str) -> BTreeSet<String> {
+    let ports = parse(
+        &workspace()
+            .join("components")
+            .join(component)
+            .join("src/ports.rs"),
+    );
+    ports
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Trait(t) if t.ident == trait_name => Some(t),
+            _ => None,
+        })
+        .flat_map(|t| &t.items)
+        .filter_map(|item| match item {
+            syn::TraitItem::Fn(f) => Some(f.sig.ident.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct MethodCalls(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for MethodCalls {
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        self.0.insert(call.method.to_string());
+        syn::visit::visit_expr_method_call(self, call);
+    }
+
+    /// The arguments of a macro (`assert_eq!(a.f().await, b)`), which syn
+    /// leaves as tokens.
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        let arguments = mac
+            .parse_body_with(syn::punctuated::Punctuated::<Expr, syn::Token![,]>::parse_terminated);
+        for argument in arguments.iter().flatten() {
+            self.visit_expr(argument);
+        }
+    }
+}
+
+#[test]
+fn a_component_is_tested_through_its_inbound_port() {
+    for component in components() {
+        if TESTED_END_TO_END_ONLY.iter().any(|(c, _)| *c == component) {
+            continue;
+        }
+        let tests = workspace()
+            .join("components")
+            .join(&component)
+            .join("tests");
+        assert!(
+            tests.is_dir(),
+            "components/{component}: no `tests/`, where it is tested through its `Inbound`"
+        );
+        let mut calls = MethodCalls::default();
+        for file in rust_files(&tests) {
+            calls.visit_file(&parse(&file));
+        }
+        for function in port_functions(&component, "Inbound") {
+            assert!(
+                calls.0.contains(&function),
+                "components/{component}/tests: `Inbound::{function}` is never called"
+            );
+        }
+    }
 }
 
 // ---------- the glue

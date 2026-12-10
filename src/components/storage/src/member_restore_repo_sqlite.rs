@@ -6,9 +6,6 @@ use std::sync::{Arc, Mutex};
 
 use crate::types::{Err, MessengerGroupId, ScheduledMemberRestore, UserId};
 
-#[cfg(test)]
-mod tests;
-
 pub struct SqliteMemberRestoreRepository {
     conn: Arc<Mutex<Connection>>,
 }
