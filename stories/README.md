@@ -4,10 +4,11 @@ The requirements baseline for the bot and its web editor. The design, the ports,
 
 This is a living document: it always describes the current intended behaviour, and stories are rewritten or removed as that changes. Story ids (`US-<epic><n>`) are what the code and its tests cite, so a change here that renumbers stories updates the references there in the same commit.
 
-## The bot in one paragraph
+## Overview
 A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group with the moderator role or higher. The bot then checks every message a member posts, and everyone who joins, against the group's **rules**, which the owner sets up in a visual **web editor** reached through a link the bot sends. A rule has a **name**, a **trigger** — *someone sends a message* or *someone joins* —, a **condition** (a message contains a listed word, a link outside a list, the author posts too fast, the person's name advertises a website, …, or any combination of them) and the **actions** to take when it matches (delete the message, make the member an observer, send them a private message, kick them). Each rule has two switches: *Actions*, whether the bot carries out its actions or only checks it, and *Notifications*, whether it tells the owner when the rule matches — so a rule can be tried out, telling the owner what it would do, before it acts, and turned off without being deleted.
 
 ## Roles
+- **Person** — anyone who connects to the bot. A person who invites it to a group with the moderator role or higher is that group's owner.
 - **Owner** — the person who invited the bot to a group. They configure it, and only they get its notifications. The owner of the group in the bot's sense need not be the group's owner in SimpleX.
 - **Member** — anyone in the group whose SimpleX role is *member*. Only a member's messages in the group itself are checked, never what they write in its *chat with admins*, and only someone who joins as a member or an observer; a moderator's, an admin's and an owner's messages and joining never are, and an observer cannot write.
 
@@ -16,6 +17,9 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
 - The examples use the owner Alice, her group **Crypto Chat** (the bot's id for it: 7), and the member Bob. The editor's address is `https://ed-asriyan.github.io/simplex-chat-group-moderator`; a link to it carries the group's id, name and settings after `#`, shown here as `#bot_id=7&group=Crypto%20Chat&config=…`.
 
 ## A. Talking to the bot
+What anyone who connects to the bot gets from it in the direct chat.
+
+### The welcome and the commands
 - **US-A1.** As a person, when I connect to the bot, it sends me the welcome:
 
   ```text
@@ -74,11 +78,15 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
 - **US-A7.** As a person, when I send anything else — another command, plain text, an empty message — I get `Unknown command. Send /help to see what I can do.`
 
 ## B. Groups
+Adding the bot to a group, the groups it moderates for me, and removing it.
+
+### Inviting the bot
 - **US-B1.** As an owner, when I invite the bot to Crypto Chat with the moderator role or higher, it joins and I get two messages, `✅ I joined the group. Open the editor below to set up its rules.`, then the group's editor link (US-B4).
 
   I am the group's owner for the bot from then on. A new group has no rules.
 - **US-B2.** As a person, when I invite the bot to a group with a role below moderator, it does not join, and I get `❌ I can't join this group: I need the **moderator** role or higher to delete messages. Invite me again with that role.`
 - **US-B3.** As a person, when the bot cannot join a group I invited it to (the invitation expired, or the group is the bot's already), I get `❌ I couldn't join the group. Check that the invitation is still valid and send it again.`
+### My groups
 - **US-B4.** As an owner, when I send `/groups`, I get one message per group I own:
 
   ```text
@@ -91,7 +99,11 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
 - **US-B6.** As an owner, when I remove the bot from Crypto Chat, it forgets the group and its rules: the group is no longer in `/groups`.
 
 ## C. Saving a group's configuration
+Sending the bot the link the editor copied, and what it saves or refuses.
+
+### A configuration saved
 - **US-C1.** As an owner, when I send the bot the link the editor copied (US-G8), alone or anywhere in a message, the group's whole configuration — all its rules with their switches — replaces the old one, and I get `✅ Group settings updated.` The bot moderates by the new configuration from the next message or join on.
+### A configuration refused
 - **US-C2.** As an owner, when the configuration I send is not valid, nothing of it is saved, the old one stays, and I get the reason quoted:
 
   ```text
@@ -113,10 +125,14 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
 - **US-C2k.** As an owner, when the configuration I send has *Author Hits Moderation Rate Limit* under a *Not*, nothing of it is saved, the old one stays, and the reason is `'Author Hits Moderation Rate Limit' cannot be placed under a 'Not' condition, because it already depends on what the other rules do with this message.`
 - **US-C2l.** As an owner, when I send a link the bot cannot decompress, nothing is saved, the old configuration stays, and the reason is `Could not decompress the settings from the URL. Open the editor link again, make your changes, and send back the updated URL.`
 - **US-C3.** As a person, when I send a link for a group I do not own, nothing is saved and I get the refusal of US-C2 with the reason `User <my id> is not the owner of group 7`.
+### What the bot checks first
 - **US-C4.** As an owner, when the configuration I send has an AI condition (US-E25, US-E26), the bot first checks each API key with its provider, and saves nothing if one does not work, giving the provider's verdict as the reason, e.g. `OpenRouter rejected the API key …a1b2. Check that it was copied whole and has not been deleted or disabled at openrouter.ai/settings/keys.` A key is only ever shown by its last characters.
 - **US-C5.** As an owner, when I send a link to the editor without its settings (no `bot_id` or no `config` after `#`), the bot does not read it as settings, and I get the answer of US-A7.
 
 ## D. Moderation
+What the bot checks in a moderated group, and what it tells the owner of what it did.
+
+### A member's message
 - **US-D1.** As an owner, when a member posts in Crypto Chat, the bot checks the message against the group's rules for *💬 When someone sends a message*, in order, merges the actions of the rules that match (US-F4), carries out those of the rules that are on, and tells me according to each rule's *Notifications* (US-D2–US-D4).
 
   A rule with *Actions* on contributes actions the bot carries out; a rule with *Actions* off and *Notifications* on, actions it only tells me it would carry out (US-D4); a rule with both off is not checked. A rule whose every action is already covered is not checked: a rule that is on, by the rules that are on and matched before it; a rule that is off, by every rule that matched before it. So with two rules that are on and both moderate the message, only the first one that matches counts, and a rule that is off covers nothing for the rules that are on.
@@ -144,8 +160,10 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
 - **US-D4b.** As an owner, when a member's message matches a rule with both switches on and a rule with *Actions* off and *Notifications* on, I get one notification, what was done first and then what would have been: `🛡 I moderated the message in **Crypto Chat**, and would also kick the member.`
 
   It has the reason lines of both rules in the order of the rules. An action the bot would carry out that one it carried out already covers (US-F4) is not named.
+### Who is never checked
 - **US-D5.** As an owner, when a moderator, an admin or an owner posts in my group, the bot never checks the message, whatever the rules say.
 - **US-D5b.** As an owner, when a moderator, an admin or an owner joins my group, the bot never checks them, whatever the rules say.
+### Someone joining
 - **US-D6.** As an owner, when someone joins Crypto Chat as a member or an observer — by the group's link, or added by another member —, the bot checks them against the group's rules for *🚪 When someone joins*, in order, skipping the rules with both switches off and those whose every action is already covered, as in US-D1, merges the actions of every rule that matches (US-F4), carries out those of the rules with *Actions* on, and tells me as for a message (US-D2–US-D4).
 - **US-D6b.** As an owner, when Bob joins Crypto Chat with the display name `Free Casino Bonus` and a rule *Spam names* with both switches on matches, I get:
 
@@ -163,7 +181,9 @@ A group owner adds the bot to their [SimpleX Chat](https://simplex.chat) group w
   The actions are named as in US-D2 (`set the member as observer for 60 minutes`, `kicked the member`, `kicked the member and deleted all their messages`), and the reason lines too; a rule with no condition gives `everyone who joins` (`- **Quarantine newcomers**: everyone who joins`).
 - **US-D6c.** As an owner, when Bob joins Crypto Chat and the rule *Spam names* that matches has *Notifications* off, the bot acts and does not tell me.
 - **US-D6d.** As an owner, when Bob joins Crypto Chat and the rule *Spam names* that matches has *Actions* off and *Notifications* on, the bot does nothing in the group and tells me `🛡 I would kick the member when they joined **Crypto Chat**.`, with the reason line `- **Spam names** _(off)_: name contains word: 'casino'`.
+### The chat with admins
 - **US-D7.** As a member of Crypto Chat, when I write to the bot in Crypto Chat's *chat with admins* — where its private messages reach me (US-F6) —, e.g. `cheap spam here`, or edit a message there into it, the bot ignores it whatever the rules say: it does not answer me, my message stays, Alice is not told, and it counts toward no rate limit, neither mine nor the group's.
+### An edited message
 - **US-D8.** As an owner, when a member edits a message in Crypto Chat, the bot checks it again, as it is after the edit, as for a new message (US-D1).
 
 ## E. Conditions
@@ -299,12 +319,16 @@ Each AI condition uses my own API key, shown masked with a button to show it. It
 - **US-E30.** As an owner, when I nest combinations past 8 levels or 64 conditions in a rule, the editor warns me (US-G5), and the bot refuses the rule when I save it (US-C2).
 
 ## F. Actions
+What a rule that matches does to the member: each action, as the owner adds it in the editor and at work.
+
+### Moderate the message
 - **US-F1.** As an owner, when I add **🗑 Moderate the message** to a rule for *💬 When someone sends a message*, I see no field.
 
   A rule for *🚪 When someone joins* does not offer it.
 - **US-F1b.** As an owner, when a rule with **🗑 Moderate the message** matches a member's message, the bot marks the message as moderated in the group.
 
   It needs the moderator role or higher.
+### Set the member as observer
 - **US-F2.** As an owner, when I add **👁 Set the member as observer** to a rule, I see *Restore them to member after (minutes)*, 0 (up to 43200, 30 days).
 - **US-F2b.** As an owner, when a rule with **👁 Set the member as observer** matches, the member — the message's author, or the person who joined — becomes an observer who can read but not write.
 
@@ -313,15 +337,18 @@ Each AI condition uses my own API key, shown masked with a button to show it. It
 
   A restore that keeps failing for a day is given up.
 - **US-F2d.** As an owner, when a rule with **👁 Set the member as observer** and 0 minutes matches, the member stays an observer until I change their role.
+### Kick the member
 - **US-F3.** As an owner, when I add **🚪 Kick the member** to a rule, I see *Also delete every message the member has ever sent in this group*, off.
 - **US-F3b.** As an owner, when a rule with **🚪 Kick the member** matches, the member — the message's author, or the person who joined — is removed from the group.
 
   Without *Also delete every message the member has ever sent in this group* a message stays unless the rule also moderates it. It needs the owner role.
 - **US-F3c.** As an owner, when a rule with **🚪 Kick the member** and *Also delete every message the member has ever sent in this group* on matches, every message the member has sent in the group goes too, the checked one included.
+### Actions that overlap
 - **US-F4.** As an owner, when several matched rules, or one rule, call for actions that overlap, the bot does each thing once, dropping an action another one already covers and running the rest in the order private message to the member, observer, moderate, kick.
 
   A kick that deletes every message covers *Moderate the message*; a longer observer time covers a shorter one; a private message to the member covers another one, so the member gets only the first matched rule's message. The private message goes first, while the member can still get it.
 - **US-F4b.** As an owner, when I save a configuration whose rules call for actions that overlap, the bot merges them the same way (US-F4).
+### Send the member a private message
 - **US-F5.** As an owner, when I add **✉️ Send the member a private message** to a rule for *💬 When someone sends a message*, I see *Message*, several lines of up to 1000 characters, empty.
 
   It is required: the editor holds back a rule with it empty (US-G20), and the bot refuses one (US-C2). The text is sent in SimpleX Markdown exactly as I wrote it. A rule for *🚪 When someone joins* does not offer it.
@@ -336,6 +363,7 @@ Each AI condition uses my own API key, shown masked with a button to show it. It
 ## G. The web editor
 The editor has three kinds of page: the group's overview, a rule's page and the *New rule* page. The bar at the top of a page holds what that page can do: the overview has *Undo*, *Redo* (US-G6), the ⋯ menu and *Apply changes* (US-G7), which apply to the whole configuration; a rule's page and *New rule* have only `‹ Back to rules`, and a rule's page *Undo* and *Redo* for what I changed on that page alone.
 
+### Opening the editor
 - **US-G1.** As an owner, when I open Crypto Chat's link (US-B4), the editor opens on the group's overview: the group's name, **Crypto Chat**, with `Moderation settings · Moderator Bot` under it, and below it the rules in two sections, *💬 When someone sends a message* and *🚪 When someone joins*, each under `Checked top to bottom.` and with its own *+ Add rule* (US-G14).
   - Each rule is one line: its name — or, without one, what it does (`IF contains one of 2 words THEN 🗑 moderate`) —, under a name what it does in short (`👁 observer · 🗑 moderate`), its switch — its *Actions* (US-G13) — and its ⋯ menu (US-G12); a tap on the name opens its page (US-G3).
   - Beside its name, a rule with *Actions* off reads `Notify only`, or `Off` when *Notifications* is off too; one with *Actions* on and *Notifications* off reads `Silent` (US-G19); one that is not finished, `Incomplete` (US-G14).
@@ -344,6 +372,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   - A link with no `bot_id` opens the demo (US-G18); a group's own link opens no demo.
 - **US-G1b.** As an owner, when I open a link without `group`, the editor shows `Group 7` as the title.
 - **US-G1c.** As an owner, when I open a link whose settings cannot be read, the editor shows `The settings in this link could not be read. Starting from scratch.` and opens empty.
+### Opening a rule
 - **US-G3.** As an owner, when I tap *Links from newcomers* on the overview, its page opens, with `‹ Back to rules` to go back to the overview, as the browser's Back does, and from top to bottom:
   - *Name*, up to 60 characters. Left empty, it shows what the rule does as its placeholder, and the overview shows that in its place.
   - *Actions* (US-G13), and *Notifications* under it (US-G19).
@@ -353,14 +382,17 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   - *✨ Edit with AI* (US-G17), and a ⋯ menu with *Duplicate* (US-G24) and *Delete* (US-G25).
 
   A rule's page has no way to move the rule: its place is set on the overview (US-G12).
+### Conditions and actions in a rule
 - **US-G4.** As an owner, when I change a condition's or an action's type with *Change type…* in its ⋯ menu, the list offers the types the rule's trigger takes, and every field the new type also has keeps its value, so *All* becomes *Any* with its whole subtree, and *🔗 Message Contains a Link to Any of These Websites* becomes *🔗 Message Contains a Link to a Website Outside This List* with its domains.
 - **US-G4b.** As an owner, when I choose *Unwrap* in the ⋯ menu of a composite inside another, its conditions move up into the parent.
 - **US-G5.** As an owner, when a rule's tree passes 8 levels or 64 conditions, the rule's page shows `This rule has 70 conditions nested 9 levels deep. The bot accepts at most 64 conditions and 8 levels, so simplify it before applying — otherwise the rules will be rejected.`
 - **US-G5b.** As an owner, when an action of a rule is already covered by another one of the same rule (*🗑 Moderate the message* beside *🚪 Kick the member* with *Also delete every message the member has ever sent in this group*), the rule's page marks it with the badge *covered*, with `A stronger action on this rule already covers it, so the bot skips this one.` written under it.
+### Undo and redo
 - **US-G6.** As an owner, when I press *Undo* or *Redo* (or use Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y outside a text field) on the overview, the change is undone or redone, through every change of the configuration, up to 20 steps.
 
   A button with nothing to do is hidden. Nothing asks me to confirm a change, since every change can be undone.
 - **US-G6b.** As an owner, when I press *Undo* or *Redo* on a rule's page, they go only through what I changed on that page since I opened it, so a change to a rule that is not on the screen is never undone from there.
+### Applying changes
 - **US-G7.** As an owner, when I press *Apply changes*, which counts my changes (`Apply 3 changes`), I see *Changes before you send them*, with the number of rules before and after (`2 → 3 rules`): every change since I opened the link, under its section, each rule as its name and its `IF … THEN …` line, marked *changed*, *added*, *removed*, *moved* (`was 2nd`), *renamed* (`was “Links”`), *actions turned off*, *actions turned on*, *notifications turned off* or *notifications turned on*, then `Unchanged: Banned words, Flood`.
 
   A list that lost entries is shown in red. A reorder inside *All* or *Any* is not a change.
@@ -374,6 +406,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   I send it to the bot (US-C1). From then on, the changes are counted from what I copied.
 - **US-G8b.** As an owner, when I confirm with *Copy the link* in a link I opened without `group`, the editor copies `[Settings for group 7](…)`.
 - **US-G8c.** As an owner, when I confirm with *Copy the link* and the browser does not let the editor copy, it shows `Could not reach the clipboard. Copy the whole address from the address bar and send that to the bot.`
+### Editing everything with AI
 - **US-G9.** As an owner, when I choose *Edit all with AI* in the overview's ⋯ menu, I see *Edit your settings with AI* with two steps and, in its footer, *Cancel* and *Load into the editor*.
   1. *Copy the question*.
   2. *Paste what it answers*.
@@ -392,6 +425,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 - **US-G10b.** As an owner, when the AI's answer changes a marker's count, it is refused (`the AI wrote 340 where your list has 347 entries — it looks like it edited the list blind`).
 - **US-G10c.** As an owner, when I copy an AI prompt (US-G9, US-G16, US-G17) with an API key, the key is replaced by `<<KEEP SECRET 1>>`, and never goes into the prompt.
 - **US-G10d.** As an owner, when the AI's answer writes a key of its own, it is refused (`the AI wrote its own value into the secret field “api_key”. Secrets never go through the AI`).
+### Import and export
 - **US-G11.** As an owner, when I choose *Import JSON* in the overview's ⋯ menu, I see *Import settings from JSON*, where I paste a configuration or press *Choose JSON file*, then *Load settings*.
 - **US-G11b.** As an owner, when I press *Load settings* with a valid configuration, it is checked as an AI answer is, and loads as a change I can undo: `Loaded the settings and 3 rules. Press Apply changes to send.`
 - **US-G11c.** As an owner, when I press *Load settings* with something that is not JSON, I see `That is not valid JSON.`
@@ -404,6 +438,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 - **US-G11h.** As an owner, when I press *Download JSON*, the configuration is downloaded as `moderation-settings.json`, and I see `Settings exported.`
 
   API keys are emptied unless I untick *Clear secret values (API keys)*.
+### Rules on the overview
 - **US-G12.** As an owner, when I drag a rule by its handle ⠿ on the overview, it moves within its section.
 
   The order is the one the bot checks the rules in (US-D1, US-D6). A rule leaves its section only by its *When* (US-G21).
@@ -411,6 +446,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 
   The first rule has no *Move up*, the last no *Move down*. The same menu holds *Disable* (*Enable* when the rule is off, US-G13) and *Delete* (US-G12c). A menu opens below its button, or above it when the screen ends first — on a phone, where its bar is, too —, and never goes past the screen.
 - **US-G12c.** As an owner, when I choose *Delete* in a rule's ⋯ menu on the overview, the rule is removed, as a change I can undo.
+### Turning actions off
 - **US-G13.** As an owner, when I open a rule's page, I see *Actions*, a choice of *On* and *Off*, with *Notifications* under it (US-G19), and under both one line that says what the rule does as they stand.
 
   With *Notifications* on, *On* reads `When the rule triggers, I notify you and execute actions`, *Off* `When the rule triggers, I notify you but do not execute actions`. A new rule — built myself, from a template or with AI (US-G14–US-G16) — is on.
@@ -420,6 +456,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   The rule keeps its place and its settings.
 - **US-G13d.** As an owner, when I send the change that turned a rule's actions off (US-G7, *actions turned off*), the bot carries out none of its actions (US-D1, US-D4, US-D6) but keeps the rule, so the next link from `/groups` still has it, off.
 - **US-G13e.** As an owner, when I turn a rule's actions back on, by picking *On*, with the switch or with *Enable* in its ⋯ menu, the rule is on again.
+### A new rule
 - **US-G14.** As an owner, when I press *+ Add rule* under *💬 When someone sends a message*, the *New rule* page opens, with `‹ Back to rules`, `When someone sends a message`, and three ways to start: *Start from a template* (US-G15), *Create with AI* (US-G16) and *Build it myself* (US-G14b).
 
   Nothing is added until I pick one, and going back leaves no rule behind. Under *🚪 When someone joins*, the page reads `When someone joins`.
@@ -456,6 +493,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 - **US-G16f.** As an owner, when I press *Add the rule* with a reply with mistakes, I get `Not added — the AI's rule has problems:` and the list of them.
 - **US-G16g.** As an owner, when I press *Add the rule* with a reply with several rules, I get `The answer has 3 rules — ask the AI for one.`
 - **US-G16h.** As an owner, when I press *Add the rule* with nothing pasted, I get `Paste the AI's reply first.`
+### Editing a rule with AI
 - **US-G17.** As an owner, when I press *✨ Edit with AI* on the page of *Links from newcomers*, I see *Edit “Links from newcomers” with AI* with two steps and, in its footer, *Cancel* and *Load into the rule*.
   1. *Copy the question*.
   2. *Paste what it answers*.
@@ -469,6 +507,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 - **US-G17g.** As an owner, when I press *Load into the rule* with nothing pasted, I get `Paste the AI's reply first.`
 - **US-G17h.** As an owner, when I press *Undo the load* after loading a rule, the editor goes back to the rule I had before pasting, and I see `Reverted to the rule you had before pasting.`
 - **US-G17i.** As an owner, when I press *Undo the load* after a later edit, it refuses with `You have edited the settings since. Use Undo in the header to step back.`
+### The demo
 - **US-G18.** As a person who has not invited the bot, when I open the link of the welcome (US-A1), `https://ed-asriyan.github.io/simplex-chat-group-moderator`, the editor opens on the overview of a demo group, titled **Demo group**, with `Moderation settings · Moderator Bot` under it.
 
   The demo group has one rule for each template of US-G15 — all with *Actions* and *Notifications* on, named after their template, in the order US-G15 lists them, each under its section — so I see what a group's rules look like. Everything of US-G1–US-G17 works on it, *Apply changes* included (US-G18c, US-G18d).
@@ -478,6 +517,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   A rule that is not finished is refused as for a group (US-G7).
 - **US-G18d.** As a person who has not invited the bot, when I press *Apply changes* in the demo with no change at all, its dialog reads `Nothing has changed since you opened this page.`
 - **US-G18e.** As a person who has not invited the bot, when I open a link with settings but no `bot_id`, the editor opens the same demo on those settings.
+### Notifications
 - **US-G19.** As an owner, when I open a rule's page, I see, under *Actions*, *Notifications*, a choice of *On* and *Off*, and the one line under both switches says what the rule does by both choices, and changes as soon as I change either:
   - *Actions* on, *Notifications* on: `When the rule triggers, I notify you and execute actions`
   - *Actions* off, *Notifications* on: `When the rule triggers, I notify you but do not execute actions`
@@ -487,15 +527,18 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
   A new rule — built myself, from a template or with AI (US-G14–US-G16) — has *Notifications* on.
 - **US-G19b.** As an owner, when I pick *Off* for *Notifications*, the rule's line on the overview reads `Silent` (`Off` when *Actions* is off too).
 - **US-G19c.** As an owner, when I send the change that turned a rule's notifications off (US-G7, *notifications turned off*), the bot no longer tells me about the rule (US-D2–US-D4, US-D6) and keeps the choice, so the next link from `/groups` still has it.
+### An unfinished private message
 - **US-G20.** As an owner, when the *Message* of a rule's *✉️ Send the member a private message* is empty — the action just added, or its text cleared —, the rule is not finished: its page shows `Write the private message to the member — the bot takes no rule with it empty.`, and the overview marks it `Incomplete`.
 - **US-G20b.** As an owner, when I press *Apply changes* while the *Message* of a rule's *✉️ Send the member a private message* is empty, the dialog shows `“Warn about casinos” has no private message to the member yet. Finish it or delete it before sending.` in the place of *Copy the link* (US-G7), with *Open “Warn about casinos”*.
 - **US-G20c.** As an owner, when I press *Open “Warn about casinos”* in the dialog of *Apply changes*, the rule's page opens.
 - **US-G20d.** As an owner, when I write the *Message* of the rule, the rule is finished and can be sent.
+### Changing a rule on its page
 - **US-G21.** As an owner, when I change a rule's *When* on its page, the rule moves to the end of the other section, and a condition or action that does not work there stays where it is, marked `Doesn't work with this trigger`, until I change or remove it.
 - **US-G22.** As an owner, when I press *+ Add condition* on a rule's page, a list opens of the types the rule's trigger takes, with a search and the tabs *All* — every type, grouped by subject —, *Message text*, *Links*, *Shape and size*, *Attachments*, *Member*, *Group* and *Combine*, each showing its own subject.
 - **US-G23.** As an owner, when I press *+ Add action* on a rule's page, it lists the actions the rule's trigger takes.
 - **US-G24.** As an owner, when I choose *Duplicate* in a rule's ⋯ menu on its page, `Links from newcomers (copy)` is added right below the rule, and its page opens.
 - **US-G25.** As an owner, when I choose *Delete* in a rule's ⋯ menu on its page, the rule is deleted and I am back on the overview.
+### Lists
 - **US-G26.** As an owner, when I type an entry in a list and press Enter, the entry is added, and the list shows its entries one by one, each with × to remove it.
 
   An empty list shows its input alone.
@@ -503,6 +546,7 @@ The editor has three kinds of page: the group's overview, a rule's page and the 
 - **US-G27.** As an owner, when I type in the filter (`filter 150 entries`) of a list longer than 20 entries, the list shows only the entries containing what I type.
 - **US-G28.** As an owner, when I press *bulk edit* on a list, it turns into text, one entry per line (`One per line; applied when you click away — this is how a long list gets pasted in, or replaced wholesale. Up to 10000 entries, 100 characters each.`).
 - **US-G28b.** As an owner, when I press *chips* on a list that is text, it turns back into entries.
+### Types and their descriptions
 - **US-G29.** As an owner, when I open a rule with a condition or action of a type this editor does not know, it shows its type as `FutureType (unknown)`, under ❓ and with no fields, and its *ⓘ* reads `This type is not in this editor's schema. It is kept as it is — leave it alone unless you mean to replace it.`
 
   It is sent back as it was.
