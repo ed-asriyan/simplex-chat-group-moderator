@@ -881,7 +881,7 @@ fn schema(conn: &Connection) -> String {
 const SCHEMA_BEGIN: &str = "<!-- schema:begin -->\n```sql\n";
 const SCHEMA_END: &str = "```\n<!-- schema:end -->";
 
-/// The *Schema* section of the design document is the whole schema the
+/// The schema in `storage`'s card of the design document is the whole schema the
 /// migrations produce, so a change to the schema shows in review as a whole,
 /// not only as the new migration's delta, and the document cannot fall behind.
 #[tokio::test]
@@ -902,7 +902,7 @@ async fn the_design_shows_the_schema_the_migrations_produce() {
     }
     assert!(
         design[begin..end] == actual,
-        "design/README.md *Schema* is not the schema the migrations produce: \
+        "the schema in design/README.md is not the schema the migrations produce: \
          run `UPDATE_SCHEMA=1 cargo test schema`"
     );
 }
