@@ -28,7 +28,7 @@ use syn::{Expr, FnArg, ImplItem, Item, Pat, ReturnType, Stmt, Visibility};
 
 /// `src/`, where the components and the apps are.
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The components that are crates. The web editor is a component without

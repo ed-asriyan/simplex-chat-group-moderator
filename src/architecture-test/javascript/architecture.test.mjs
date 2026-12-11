@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
-const SRC = path.resolve(import.meta.dirname, '../../src');
+const SRC = path.resolve(import.meta.dirname, '../..');
 
 const components = readdirSync(path.join(SRC, 'components'), { withFileTypes: true })
     .filter(e => e.isDirectory())

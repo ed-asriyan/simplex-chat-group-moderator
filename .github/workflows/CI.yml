@@ -24,10 +24,10 @@ jobs:
         run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
 
       - name: The architecture check
-        run: architecture/check.sh
+        run: src/architecture-test/check.sh
 
       - name: Lint the check in Rust
-        working-directory: architecture/rust
+        working-directory: src/architecture-test/rust
         run: cargo clippy --all-targets -- -D warnings
 
   # Builds every image once; the jobs below load them instead of building again.

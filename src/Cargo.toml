@@ -5,7 +5,7 @@ resolver = "3"
 members = ["components/*", "apps/*"]
 # The web editor is a component too, but not a crate: its tests are the
 # end-to-end tests.
-exclude = ["components/webeditor"]
+exclude = ["components/webeditor", "architecture-test"]
 
 [workspace.package]
 version = "0.1.0"
