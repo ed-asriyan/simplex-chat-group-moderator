@@ -1,5 +1,5 @@
-//! The rules of `design/README.md` *Components* that the compiler does not
-//! keep, checked on the source:
+//! The rules of the method's *Components and glue* that the compiler does not
+//! keep, checked on the source of every component and app in Rust in `src/`:
 //!
 //! - a component depends on no other component, and shows the outside only
 //!   its ports (`pub mod ports`) and how to make an instance of it (`pub fn
@@ -26,8 +26,9 @@ use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 use syn::{Expr, FnArg, ImplItem, Item, Pat, ReturnType, Stmt, Visibility};
 
+/// `src/`, where the components and the apps are.
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src")
 }
 
 /// The components that are crates. The web editor is a component without

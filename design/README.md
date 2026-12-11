@@ -18,7 +18,7 @@ Each component has its own error alias, `type Err = Box<dyn Error + Send + Sync>
 The rules this sets, beyond the method's, and where they are checked:
 - `moderator` and `bot_dm` are **pure**: they use only crates of pure computation (`async-trait`, `chrono`, `futures`, `icu_*`, `lz-str`, `regex`, `serde`), do no I/O and never read a clock — the time is handed in. What the bot decides is theirs; the other crates only keep, carry or ask.
 - Inside `moderator/src/rules/`, a condition or action is named only by its own module and its registry lines — the leaf registry (`conditions!`, `actions!`) and the list of each trigger that takes it (`rules/trigger/<trigger>.rs`) — never by another leaf, the engine, `rules/common/`, the application or the ports. A leaf reaches only its registry (as `super`), the model and `rules/common/`; code two leaves share moves to `common` rather than being imported from one into the other. Outside `moderator`, the copies of the types name them: `storage` keeps each in its tables, `bot_dm` words each action in a notification, and the converters move them.
-- The architecture test of the app (`src/apps/bot/tests/architecture.rs`) checks the method's rules where the compiler does not — no component depends on another; a component shows only `ports` and `new`; its ports are `Inbound` and `Outbound`, of functions only; its `tests/` call every function of its `Inbound` (but `ai`'s and `simplex`'s, which reach the outside); the glue's methods, converters and drivers are of the forms above — and that `moderator` and `bot_dm` are pure. `moderator/src/rules/architecture_tests.rs` checks the isolation of the leaves. Do not loosen them to make a change pass — a failure means the code is in the wrong place.
+- The architecture check (`architecture/`) checks the method's rules where the compiler does not — in Rust (`architecture/rust/`) — no component depends on another; a component shows only `ports` and `new`; its ports are `Inbound` and `Outbound`, of functions only; its `tests/` call every function of its `Inbound` (but `ai`'s and `simplex`'s, which reach the outside); the glue's methods, converters and drivers are of the forms above — and that `moderator` and `bot_dm` are pure; in JavaScript (`architecture/javascript/`), that the web editor names only its own files. `moderator/src/rules/architecture_tests.rs` checks the isolation of the leaves. Do not loosen them to make a change pass — a failure means the code is in the wrong place.
 
 In the diagram, a solid arrow is a component's `Outbound` and the provider the glue makes of it, labelled with what it needs (the number of functions); a dotted arrow is a driver, or the schedule, from what starts the call to the component it calls. The web editor stands apart: the owner carries the link between it and the bot.
 
@@ -219,6 +219,7 @@ The **Import JSON** dialog accepts the group's configuration — the same `{"rul
 
 ## Source layout
 ```
+architecture/                       the architecture check, run by check.sh: rust/ (a crate whose test reads every crate of src/) and javascript/ (a Node test of the web editor)
 src/
   Cargo.toml                        the workspace: every crate of components/ and apps/
   components/
@@ -246,7 +247,6 @@ src/
     src/schedule.rs                 the one loop the drivers run in
     src/late.rs                     a provider made after the glue that reaches it
     src/glue/                       each component's Outbound, the drivers, and convert/<from>_to_<to>.rs
-    tests/architecture.rs           the rules of *Approach*, checked on the source
 ```
 
 A component is tested from its `tests/`, a crate of its own that sees only `new` and `ports`: through its `Inbound`, with fakes of its `Outbound`. Inside it, a module's tests of a pure function or of what lies below the port are in `<module>/tests.rs` (or `<module_dir>/tests.rs`), declared by `#[cfg(test)] mod tests;`, never inline. The interface `/design` changes is the components' ports (`src/components/*/src/ports.rs`), the glue, `storage`'s migrations and, for a condition or action, its type in its own module of `moderator` and its copies in `storage` (and, for an action, in `bot_dm`); its entry in `rules-schema.json` is the editor's, written by `/ux`.

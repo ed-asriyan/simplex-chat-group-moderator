@@ -17,8 +17,6 @@ env_logger.workspace = true
 log.workspace = true
 tokio.workspace = true
 
-[dev-dependencies]
-syn.workspace = true
 
 [lints]
 workspace = true

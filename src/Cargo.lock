@@ -256,7 +256,6 @@ dependencies = [
  "moderator",
  "simplex",
  "storage",
- "syn 2.0.118",
  "tokio",
 ]
 

@@ -8,6 +8,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The rules of *Components and glue*, on the source of every component and app.
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+
+      - name: The architecture check
+        run: architecture/check.sh
+
+      - name: Lint the check in Rust
+        working-directory: architecture/rust
+        run: cargo clippy --all-targets -- -D warnings
+
   # Builds every image once; the jobs below load them instead of building again.
   build:
     runs-on: ubuntu-latest
