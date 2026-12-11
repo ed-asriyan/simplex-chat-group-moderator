@@ -29,9 +29,10 @@ ENV LD_PRELOAD=/usr/lib/libfaketimeMT.so.1 \
     FAKETIME_DONT_FAKE_MONOTONIC=1
 
 FROM rust:1.100-bookworm AS dev
-WORKDIR /app/bot
-COPY bot/Cargo.toml bot/Cargo.lock ./
-COPY bot/src/ src/
+WORKDIR /app/src
+COPY src/Cargo.toml src/Cargo.lock ./
+COPY src/components/ components/
+COPY src/apps/ apps/
 
 FROM dev AS test
 # A test checks the schema in the design document against the migrations.
@@ -45,7 +46,7 @@ FROM debian:bookworm AS base
 RUN apt update && apt install -y --no-install-recommends libssl3 ca-certificates && rm -rf /var/lib/apt/lists/*
 
 FROM base AS bot
-COPY --from=builder /app/bot/target/release/bot /bot
+COPY --from=builder /app/src/target/release/bot /bot
 
 ENV SIMPLEX_WS_URI=ws://localhost:5225
 ENV BOT_DISPLAY_NAME=test

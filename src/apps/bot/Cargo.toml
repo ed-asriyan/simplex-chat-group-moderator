@@ -1,0 +1,22 @@
+[package]
+name = "bot"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+activity = { path = "../../components/activity" }
+ai = { path = "../../components/ai" }
+bot_dm = { path = "../../components/bot_dm" }
+moderator = { path = "../../components/moderator" }
+simplex = { path = "../../components/simplex" }
+storage = { path = "../../components/storage" }
+async-trait.workspace = true
+chrono.workspace = true
+clap.workspace = true
+env_logger.workspace = true
+log.workspace = true
+tokio.workspace = true
+
+
+[lints]
+workspace = true

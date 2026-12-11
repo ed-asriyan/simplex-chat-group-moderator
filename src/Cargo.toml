@@ -1,0 +1,37 @@
+# Every component is a crate of its own and depends on no other component:
+# only an app depends on them, and joins them by its glue (`apps/bot/src/glue`).
+[workspace]
+resolver = "3"
+members = ["components/*", "apps/*"]
+# The web editor is a component too, but not a crate: its tests are the
+# end-to-end tests.
+exclude = ["components/webeditor", "architecture-test"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+async-stream = "0.3"
+async-trait = "0.1"
+chrono = { version = "0.4.42", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+env_logger = "0.11.8"
+futures = "0.3.31"
+icu_normalizer = { version = "2.3.0", features = ["compiled_data"] }
+icu_properties = { version = "2.3.0", features = ["compiled_data"] }
+include_dir = "0.7.4"
+log = "0.4.29"
+lz-str = "0.2.1"
+rand = "0.10"
+regex = "1"
+reqwest = "0.13"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+simploxide-client = { version = "0.14.0", features = ["bon"] }
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "signal", "time"] }
+
+[workspace.lints.clippy.unwrap_used]
+level = "deny"
+priority = -1
