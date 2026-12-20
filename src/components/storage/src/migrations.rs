@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
-use crate::types::Err;
+use crate::ports::Err;
 
 use include_dir::{Dir, include_dir};
 

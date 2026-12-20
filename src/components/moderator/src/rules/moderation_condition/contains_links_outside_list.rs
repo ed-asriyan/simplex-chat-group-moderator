@@ -8,14 +8,7 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::domains::{find_domains, find_outside_list};
 use crate::rules::common::{checks, domains};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message links to a domain not covered by `domains`. An empty list
-/// makes every link match.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsLinksOutsideList {
-    pub domains: Vec<String>,
-}
+use crate::ports::ContainsLinksOutsideList;
 
 impl Condition for ContainsLinksOutsideList {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

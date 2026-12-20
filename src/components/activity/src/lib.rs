@@ -6,12 +6,13 @@ mod group_character_activity_repo_in_memory;
 mod group_line_activity_repo_in_memory;
 mod group_message_activity_repo_in_memory;
 mod group_message_history_repo_in_memory;
-pub mod ports;
 mod sliding_window_counter;
 mod user_character_activity_repo_in_memory;
 mod user_line_activity_repo_in_memory;
 mod user_message_activity_repo_in_memory;
 mod user_moderation_activity_repo_in_memory;
+
+pub use activity_ports as ports;
 
 /// The activity, empty.
 pub fn new() -> impl ports::Inbound {

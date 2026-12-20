@@ -1,4 +1,4 @@
-use crate::types::{
+use crate::ports::{
     AuthorHitsCharacterRateLimit, AuthorHitsLineRateLimit, AuthorHitsMessageRateLimit,
     AuthorHitsModerationRateLimit, AuthorJoinedRecently, ContainsFile, ContainsImage,
     ContainsInvisibleCharacters, ContainsLinksInList, ContainsLinksOutsideList,
@@ -8,15 +8,19 @@ use crate::types::{
     GroupHitsMessageRateLimit, IsBlank, MatchesExactMessage, MatchesRegex,
     MemberNameContainsLinksOutsideList, MemberNameContainsWords,
 };
-use crate::types::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
+use crate::ports::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
 use rand::RngExt;
 use rusqlite::{Connection, params};
 use std::sync::{Arc, Mutex};
 
-use crate::types::{
+use crate::ports::{
     CategoryTrigger, Err, Group, GroupId, MessengerGroupId, ModerationAction, ModerationCondition,
     OpenAiCategory, RuleDraft, UserId,
 };
+use crate::types::TriggerRules;
+use crate::types::OpenAiCategoryTriggersRules;
+use crate::types::OpenAiCategoryRules;
+use crate::types::ModerationActionRules;
 const GROUP_ID_MIN: i64 = 1;
 const GROUP_ID_MAX: i64 = 1_000_000;
 const GROUP_ID_ALLOC_MAX_ATTEMPTS: usize = 32;

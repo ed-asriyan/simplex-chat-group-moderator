@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+bot_dm_ports = { path = "../../ports/bot_dm" }
 async-trait.workspace = true
 lz-str.workspace = true
 

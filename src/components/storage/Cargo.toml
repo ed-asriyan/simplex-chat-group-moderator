@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+storage_ports = { path = "../../ports/storage" }
 async-trait.workspace = true
 chrono.workspace = true
 include_dir.workspace = true

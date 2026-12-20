@@ -1,8 +1,10 @@
-# Every component is a crate of its own and depends on no other component:
-# only an app depends on them, and joins them by its glue (`apps/bot/src/glue`).
+# Every component is a crate of its own, `components/<name>`, with its ports a
+# crate of their own, `ports/<name>`; it depends on its own ports and on nothing
+# else of the workspace. The glue, `glue/<app>`, depends on the ports only, and
+# an app, `apps/<app>`, on the components and its glue.
 [workspace]
 resolver = "3"
-members = ["components/*", "apps/*"]
+members = ["ports/*", "components/*", "glue/*", "apps/*"]
 # The web editor is a component too, but not a crate: its tests are the
 # end-to-end tests.
 exclude = ["components/webeditor", "architecture-test"]

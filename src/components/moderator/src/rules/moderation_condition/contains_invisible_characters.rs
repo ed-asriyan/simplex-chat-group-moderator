@@ -9,11 +9,7 @@ mod tests;
 use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message contains at least one invisible character.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsInvisibleCharacters {}
+use crate::ports::ContainsInvisibleCharacters;
 
 impl Condition for ContainsInvisibleCharacters {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

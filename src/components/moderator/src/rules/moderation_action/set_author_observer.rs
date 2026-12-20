@@ -8,21 +8,12 @@ use crate::model::{Err, GroupMemberRole};
 use crate::rules::common::member::Member;
 use async_trait::async_trait;
 use chrono::Duration as ChronoDuration;
-use serde::{Deserialize, Serialize};
+use crate::ports::SetAuthorObserver;
 
 /// The longest an author may be held as an observer before the bot restores
 /// them: 30 days. It caps timed restrictions only — `0` means "indefinitely",
 /// which is a different thing from a very long timer and stays allowed.
 pub const MAX_OBSERVER_DURATION_MINUTES: u32 = 30 * 24 * 60;
-
-/// Makes the author an observer, who can read the group but not write to it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SetAuthorObserver {
-    /// How long the author stays an observer before the bot restores them to
-    /// member. `0` restricts them indefinitely, with no restore scheduled.
-    #[serde(default)]
-    pub duration_minutes: u32,
-}
 
 impl Action for SetAuthorObserver {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

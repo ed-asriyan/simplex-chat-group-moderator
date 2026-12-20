@@ -7,11 +7,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::model::MessageAttachment;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message carries a video.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsVideo {}
+use crate::ports::ContainsVideo;
 
 impl Condition for ContainsVideo {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

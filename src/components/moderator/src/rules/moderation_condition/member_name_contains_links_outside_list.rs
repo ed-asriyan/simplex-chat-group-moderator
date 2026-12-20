@@ -15,14 +15,7 @@ use crate::rules::common::domains::{self, find_domains, find_outside_list};
 use crate::rules::common::member::Member;
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The member's name links to a domain not covered by `domains`. An empty
-/// list makes every link match (US-E32c).
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct MemberNameContainsLinksOutsideList {
-    pub domains: Vec<String>,
-}
+use crate::ports::MemberNameContainsLinksOutsideList;
 
 impl Condition for MemberNameContainsLinksOutsideList {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

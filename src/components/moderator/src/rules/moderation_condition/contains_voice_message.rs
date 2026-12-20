@@ -7,11 +7,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::model::MessageAttachment;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message carries a voice message.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsVoiceMessage {}
+use crate::ports::ContainsVoiceMessage;
 
 impl Condition for ContainsVoiceMessage {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

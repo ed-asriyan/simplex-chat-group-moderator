@@ -8,25 +8,15 @@ mod tests;
 
 use super::{Condition, ConditionContext, KeyUse, ConditionOn};
 use crate::model::{
-    ApiRetry, CategoryTrigger, Err, OpenAiCategory, OpenAiCategoryTriggers, GroupMessage};
+    CategoryTrigger, Err, OpenAiCategory, GroupMessage};
 use crate::rules::common::api_key::normalize as normalize_api_key;
 use crate::rules::common::api_retry;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use crate::ports::FlaggedByOmniModeration;
+use crate::model::types::OpenAiCategoryTriggersRules;
+use crate::model::types::OpenAiCategoryRules;
 
 const TITLE: &str = "Flagged by OpenAI Omni";
-
-/// OpenAI's moderation model, asked with the owner's own `api_key`, trips
-/// at least one of the owner's per-category `triggers`. Sends the message
-/// text to OpenAI; a message with no text is never sent and never matches.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FlaggedByOmniModeration {
-    pub api_key: String,
-    #[serde(flatten)]
-    pub triggers: OpenAiCategoryTriggers,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
-}
 
 impl Condition for FlaggedByOmniModeration {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

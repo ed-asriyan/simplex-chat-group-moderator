@@ -9,16 +9,7 @@ use super::{Condition, ConditionContext, Needs, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::{checks, rate_limit};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The group's members wrote at least `character_count` characters in the
-/// last `time_window_minutes`, all together, this message's own characters
-/// included.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct GroupHitsCharacterRateLimit {
-    pub character_count: u32,
-    pub time_window_minutes: u32,
-}
+use crate::ports::GroupHitsCharacterRateLimit;
 
 impl Condition for GroupHitsCharacterRateLimit {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

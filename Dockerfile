@@ -31,12 +31,12 @@ ENV LD_PRELOAD=/usr/lib/libfaketimeMT.so.1 \
 FROM rust:1.100-bookworm AS dev
 WORKDIR /app/src
 COPY src/Cargo.toml src/Cargo.lock ./
+COPY src/ports/ ports/
 COPY src/components/ components/
+COPY src/glue/ glue/
 COPY src/apps/ apps/
 
 FROM dev AS test
-# A test checks the schema in the design document against the migrations.
-COPY design/README.md /app/design/README.md
 CMD cargo test --release
 
 FROM dev AS builder

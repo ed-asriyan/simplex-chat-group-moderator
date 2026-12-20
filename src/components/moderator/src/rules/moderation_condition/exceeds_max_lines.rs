@@ -9,15 +9,7 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use crate::rules::common::screen_lines::count_effective_lines;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message takes more than `max_lines` lines, with every line longer
-/// than `chars_per_line` characters counted as several (0: no wrapping).
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ExceedsMaxLines {
-    pub max_lines: u32,
-    pub chars_per_line: u32,
-}
+use crate::ports::ExceedsMaxLines;
 
 impl Condition for ExceedsMaxLines {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

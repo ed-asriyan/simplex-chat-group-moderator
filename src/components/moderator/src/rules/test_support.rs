@@ -2,7 +2,8 @@
 //! [`RuleDraft`], through the conversion that refuses what the trigger does
 //! not take.
 
-use super::{ModerationAction, ModerationCondition, ModerationRule, RuleDraft, Trigger};
+use super::{ModerationAction, ModerationCondition, ModerationRule, RuleDraft};
+use crate::ports::Trigger;
 
 /// A rule for when someone sends a message, on, with no name.
 pub fn message_rule(

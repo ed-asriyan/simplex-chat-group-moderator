@@ -9,19 +9,7 @@ use super::{Condition, ConditionContext, Needs, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::{checks, rate_limit};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The group's messages took at least `line_count` lines on screen in the
-/// last `time_window_minutes`, from all its members, this message's own
-/// lines included, with every line longer than `chars_per_line` characters
-/// counted as several (0: no wrapping). Counted like
-/// `AuthorHitsLineRateLimit`, on a counter of its own.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct GroupHitsLineRateLimit {
-    pub line_count: u32,
-    pub time_window_minutes: u32,
-    pub chars_per_line: u32,
-}
+use crate::ports::GroupHitsLineRateLimit;
 
 impl Condition for GroupHitsLineRateLimit {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+activity_ports = { path = "../../ports/activity" }
 async-trait.workspace = true
 chrono.workspace = true
 

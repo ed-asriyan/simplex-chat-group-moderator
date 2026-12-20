@@ -1,0 +1,10 @@
+[package]
+name = "bot_dm_ports"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+
+[lints]
+workspace = true

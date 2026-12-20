@@ -3,8 +3,9 @@
 
 use super::{describe_actions, quote};
 use crate::model::{
-    KickAuthor, ModerateMessage, ModerationAction, SendMemberMessage, SetAuthorObserver,
+    KickAuthor, ModerationAction, SetAuthorObserver,
 };
+use crate::ports::{ModerateMessage, SendMemberMessage};
 
 const KICK: ModerationAction = ModerationAction::KickAuthor(KickAuthor {
     delete_all_messages: false,

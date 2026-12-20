@@ -9,8 +9,9 @@
 //! - a leaf is named only by its own module, its registry line and its line in
 //!   the list of each trigger that takes it (`trigger/<trigger>.rs`) — not by
 //!   another leaf, the engine, `common`, the application or the ports;
-//! - a leaf reaches only its registry, the ports and `common`, and names no
-//!   trigger: it belongs to none, and to as many as list it;
+//! - a leaf reaches only its registry, the ports (where its own type is) and
+//!   `common`, and names no trigger: it belongs to none, and to as many as
+//!   list it;
 //! - `common` serves the leaves without knowing the engine;
 //! - outside `rules`, nothing names a variant of either enum.
 //!
@@ -30,7 +31,7 @@ const REGISTRIES: &[(&str, &str)] = &[
 ];
 
 /// Where a leaf may reach with a `crate::` path.
-const LEAF_MAY_USE: &[&str] = &["crate::model", "crate::rules::common"];
+const LEAF_MAY_USE: &[&str] = &["crate::model", "crate::ports", "crate::rules::common"];
 
 struct Leaf {
     variant: String,

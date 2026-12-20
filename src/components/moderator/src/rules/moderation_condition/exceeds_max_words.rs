@@ -7,13 +7,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message has more than `max_words` words.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ExceedsMaxWords {
-    pub max_words: u32,
-}
+use crate::ports::ExceedsMaxWords;
 
 impl Condition for ExceedsMaxWords {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

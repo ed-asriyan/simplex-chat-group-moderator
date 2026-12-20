@@ -44,6 +44,7 @@ use crate::openai::{HttpOpenAiApi, OpenAiApi, OpenAiApiError, RawModeration};
 use crate::openrouter::{
     HttpOpenRouterApi, Judgement, OpenRouterApi, OpenRouterApiError, PriorMessage,
 };
+use crate::model::OpenAiCategoryRules;
 
 #[cfg(test)]
 mod tests;

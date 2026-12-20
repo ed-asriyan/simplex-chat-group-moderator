@@ -7,12 +7,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::model::MessageAttachment;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message carries a picture. Its caption, if any, is the message text,
-/// so the text conditions describe the caption.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsImage {}
+use crate::ports::ContainsImage;
 
 impl Condition for ContainsImage {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

@@ -14,6 +14,7 @@ use super::common::screen_lines::count_effective_lines;
 use super::moderation_condition::{ConditionPorts, Needs};
 use super::{ModerationCondition, ModerationRule, TriggeredRule};
 use crate::model::{Err, GroupMessage, RecentGroupMessage};
+use crate::rules::moderation_condition::ModerationConditionChecks;
 
 #[cfg(test)]
 mod tests;

@@ -32,7 +32,7 @@ mod tests;
 use crate::model::Err;
 use async_trait::async_trait;
 use futures::future::BoxFuture;
-use serde::{Deserialize, Serialize};
+pub use crate::ports::ModerationCondition;
 
 pub(in crate::rules) use context::ConditionContext;
 pub use context::ConditionPorts;
@@ -40,7 +40,7 @@ pub(in crate::rules) use needs::Needs;
 
 mod context;
 mod needs;
-mod tree;
+pub(in crate::rules) mod tree;
 
 /// What every leaf condition is, whatever it is checked on: its settings, how
 /// they are normalized and checked when an owner saves them, and what it asks
@@ -123,37 +123,31 @@ pub enum KeyUse {
     OpenRouterModel { api_key: String, model: String },
 }
 
-/// Declares every leaf condition — one line each, `Variant => module` — and
-/// builds [`ModerationCondition`] from them, with the three composites first.
+/// A [`ModerationCondition`] as the engine reads it: the leaf it is, and the
+/// name its JSON tags it with.
+pub(in crate::rules) trait ConditionLeaf {
+    /// The leaf condition this is, or `None` for a composite.
+    fn as_leaf(&self) -> Option<&dyn Condition>;
+
+    /// The serde tag: the variant's name, as the rules JSON, the editor and
+    /// the database spell it.
+    fn type_name(&self) -> &'static str;
+
+    fn as_leaf_mut(&mut self) -> Option<&mut dyn Condition>;
+}
+
+/// Declares every leaf condition of [`ModerationCondition`] — one line each,
+/// `Variant => module` —, the module that checks it.
 macro_rules! conditions {
     ($($variant:ident => $module:ident,)*) => {
         $(mod $module;)*
 
         /// Every leaf condition's own type, for code that builds or reads one.
         pub mod conditions {
-            $(pub use super::$module::$variant;)*
+            $(pub use crate::ports::$variant;)*
         }
 
-        /// A condition as an owner writes it: any leaf, in any place.
-        ///
-        /// Names describe what the message *is*, never what the owner thinks of
-        /// it ("contains words", not "contains banned words"): the same
-        /// condition can sit under a `Not`, where a judgement baked into the
-        /// name would read backwards.
-        #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        #[serde(tag = "type")]
-        pub enum ModerationCondition {
-            /// Matches when **every** nested condition matches.
-            All { conditions: Vec<ModerationCondition> },
-            /// Matches when **at least one** nested condition matches.
-            Any { conditions: Vec<ModerationCondition> },
-            /// Matches when the nested condition does **not** match.
-            Not { condition: Box<ModerationCondition> },
-            $($variant($module::$variant),)*
-        }
-
-        impl ModerationCondition {
-            /// The leaf condition this is, or `None` for a composite.
+        impl ConditionLeaf for ModerationCondition {
             fn as_leaf(&self) -> Option<&dyn Condition> {
                 match self {
                     $(Self::$variant(leaf) => Some(leaf),)*
@@ -161,9 +155,7 @@ macro_rules! conditions {
                 }
             }
 
-            /// The serde tag: the variant's name, as the rules JSON, the editor
-            /// and the database spell it.
-            pub fn type_name(&self) -> &'static str {
+            fn type_name(&self) -> &'static str {
                 match self {
                     Self::All { .. } => "All",
                     Self::Any { .. } => "Any",
@@ -306,13 +298,35 @@ pub(in crate::rules) use trigger_conditions;
 // Tree navigation
 // ---------------------------------------------------------------------------
 
-impl ModerationCondition {
+pub(crate) trait ModerationConditionChecks: Sized {
     /// Visit this condition and, depth-first, every condition nested in it.
     ///
     /// Anything that needs to reason about "does this rule use X" must go
     /// through here: a condition can sit at any depth inside the composites, so
     /// matching on the rule's root condition alone silently misses nested ones.
-    pub fn walk(&self, visit: &mut impl FnMut(&Self)) {
+    fn walk(&self, visit: &mut impl FnMut(&Self));
+
+    /// Everything the leaves of this tree need recorded, together.
+    fn needs(&self) -> Needs;
+
+    /// Whether a leaf anywhere in this tree depends on what the other rules
+    /// do with the message. The evaluation pre-pass and the memo both have to
+    /// treat such a subtree specially.
+    fn depends_on_other_rules(&self) -> bool;
+
+    /// Every API key in this tree, with what it is for.
+    fn key_uses(&self) -> Vec<KeyUse>;
+
+    /// Human-readable description of *what this condition looks for*.
+    ///
+    /// Distinct from the reason string produced by evaluation, which says what
+    /// a message actually tripped over. [`Self::Not`] needs this: when it
+    /// matches, its child did not, so there is no child reason to report.
+    fn describe(&self) -> String;
+}
+
+impl ModerationConditionChecks for ModerationCondition {
+    fn walk(&self, visit: &mut impl FnMut(&Self)) {
         visit(self);
         match self {
             Self::All { conditions } | Self::Any { conditions } => {
@@ -325,8 +339,7 @@ impl ModerationCondition {
         }
     }
 
-    /// Everything the leaves of this tree need recorded, together.
-    pub fn needs(&self) -> Needs {
+    fn needs(&self) -> Needs {
         let mut needs = Needs::default();
         self.walk(&mut |node| {
             if let Some(leaf) = node.as_leaf() {
@@ -336,10 +349,7 @@ impl ModerationCondition {
         needs
     }
 
-    /// Whether a leaf anywhere in this tree depends on what the other rules
-    /// do with the message. The evaluation pre-pass and the memo both have to
-    /// treat such a subtree specially.
-    pub fn depends_on_other_rules(&self) -> bool {
+    fn depends_on_other_rules(&self) -> bool {
         let mut found = false;
         self.walk(&mut |node| {
             if node
@@ -352,8 +362,7 @@ impl ModerationCondition {
         found
     }
 
-    /// Every API key in this tree, with what it is for.
-    pub fn key_uses(&self) -> Vec<KeyUse> {
+    fn key_uses(&self) -> Vec<KeyUse> {
         let mut uses = Vec::new();
         self.walk(&mut |node| {
             if let Some(leaf) = node.as_leaf() {
@@ -363,12 +372,7 @@ impl ModerationCondition {
         uses
     }
 
-    /// Human-readable description of *what this condition looks for*.
-    ///
-    /// Distinct from the reason string produced by evaluation, which says what
-    /// a message actually tripped over. [`Self::Not`] needs this: when it
-    /// matches, its child did not, so there is no child reason to report.
-    pub fn describe(&self) -> String {
+    fn describe(&self) -> String {
         match self {
             Self::All { conditions } => format!(
                 "all of ({})",

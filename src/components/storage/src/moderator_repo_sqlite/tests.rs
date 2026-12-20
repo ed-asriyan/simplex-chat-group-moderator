@@ -4,13 +4,13 @@
 use super::*;
 use crate::migrations;
 use crate::test_support::message_rule;
-use crate::types::{
+use crate::ports::{
     AuthorHitsMessageRateLimit, ContainsInvisibleCharacters, ContainsLinksInList,
     ContainsLinksOutsideList, ContainsLinksOutsideTop100, ContainsWords, ExceedsMaxCharacters,
     ExceedsMaxLines, ExceedsMaxWords, FlaggedByOmniModeration, FlaggedByOpenRouterInstruction,
     IsBlank, MatchesExactMessage, MatchesRegex,
 };
-use crate::types::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
+use crate::ports::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
 
 // ---------------------------------------------------------------------------
 // Persistence round-trips
@@ -34,7 +34,7 @@ async fn repo_with_group(messenger_group_id: i64) -> (SqliteModerationRepository
 // FlaggedByOmniModeration
 // ---------------------------------------------------------------------------
 
-use crate::types::{CategoryTrigger, OpenAiCategoryTriggers};
+use crate::ports::{CategoryTrigger, OpenAiCategoryTriggers};
 
 fn openai_condition(api_key: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
@@ -91,7 +91,7 @@ fn instructed(api_key: &str, model: &str) -> ModerationCondition {
 // ---------------------------------------------------------------------------
 
 use crate::test_support::{join_rule, named};
-use crate::types::{MemberNameContainsLinksOutsideList, MemberNameContainsWords};
+use crate::ports::{MemberNameContainsLinksOutsideList, MemberNameContainsWords};
 
 fn kick() -> ModerationAction {
     ModerationAction::KickAuthor(KickAuthor {

@@ -1,6 +1,6 @@
 //! Rules for the tests, as an owner writes them.
 
-use crate::types::{ModerationAction, ModerationCondition, RuleDraft, Trigger};
+use crate::ports::{ModerationAction, ModerationCondition, RuleDraft, Trigger};
 
 pub fn message_rule(actions: Vec<ModerationAction>, condition: ModerationCondition) -> RuleDraft {
     RuleDraft {

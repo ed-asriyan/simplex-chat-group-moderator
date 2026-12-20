@@ -10,7 +10,7 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use async_trait::async_trait;
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use crate::ports::MatchesRegex;
 
 /// Maximum number of regex patterns in a single condition. Far lower than the other
 /// lists because compiled patterns are memoized in a fixed-size process-wide cache
@@ -20,12 +20,6 @@ const MAX_REGEX_PATTERNS: usize = 100;
 
 /// Maximum length (in characters) of a single regex pattern.
 const MAX_REGEX_PATTERN_LENGTH: usize = 200;
-
-/// The message matches any of `patterns`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct MatchesRegex {
-    pub patterns: Vec<String>,
-}
 
 impl Condition for MatchesRegex {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

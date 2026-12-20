@@ -605,7 +605,7 @@ async fn test_round_trips_openai_moderation_condition_with_every_category_on() {
         ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
             retry: Default::default(),
             api_key: "sk-proj-abc".to_string(),
-            triggers: OpenAiCategoryTriggers::all(CategoryTrigger::OpenAiDecides),
+            triggers: every_category(CategoryTrigger::OpenAiDecides),
         }),
     )
     .await;
@@ -797,4 +797,23 @@ async fn test_a_message_to_the_member_keeps_its_place_among_the_actions() {
     let loaded = repo.get_group_rules(&group_id).await.unwrap();
     assert_eq!(loaded, rules);
     assert_eq!(loaded[0].actions[0], sending("hi"));
+}
+
+/// Every category set to `trigger`.
+fn every_category(trigger: CategoryTrigger) -> OpenAiCategoryTriggers {
+    OpenAiCategoryTriggers {
+        sexual: trigger,
+        sexual_minors: trigger,
+        harassment: trigger,
+        harassment_threatening: trigger,
+        hate: trigger,
+        hate_threatening: trigger,
+        illicit: trigger,
+        illicit_violent: trigger,
+        self_harm: trigger,
+        self_harm_intent: trigger,
+        self_harm_instructions: trigger,
+        violence: trigger,
+        violence_graphic: trigger,
+    }
 }

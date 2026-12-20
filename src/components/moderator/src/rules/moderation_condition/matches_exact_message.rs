@@ -9,17 +9,10 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use crate::ports::MatchesExactMessage;
 
 /// Maximum length (in characters) of a single exact message.
 const MAX_MESSAGE_LENGTH: usize = 1000;
-
-/// The whole message equals one of `messages`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct MatchesExactMessage {
-    pub messages: Vec<String>,
-    pub case_sensitive: bool,
-}
 
 impl Condition for MatchesExactMessage {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

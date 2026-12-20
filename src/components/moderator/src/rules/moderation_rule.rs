@@ -11,6 +11,8 @@
 //! `ModerationRule` is its draft's, so the refusal is what the owner reads
 //! when the configuration they send does not parse.
 
+pub use crate::ports::RuleDraft;
+
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +22,9 @@ use super::trigger::message_posted::{MessageAction, MessageCondition};
 use super::{KeyUse, ModerationAction, ModerationCondition, action_planner};
 use crate::model::Err;
 use serde::{Deserialize, Serialize};
+use crate::rules::moderation_condition::tree::ModerationConditionRules;
+use crate::rules::moderation_action::ModerationActionRules;
+use crate::rules::moderation_condition::ModerationConditionChecks;
 
 /// The longest name a rule may have, in characters (US-C2).
 pub const MAX_RULE_NAME_CHARS: usize = 60;
@@ -121,41 +126,6 @@ impl ModerationRule {
         }
         Ok(())
     }
-}
-
-/// A rule as an owner writes it, in the rules JSON: `{"name": ..., "trigger":
-/// ..., "enabled": ..., "notify": ..., "condition": {...}, "actions": [...]}`.
-/// A missing `trigger` is a message rule, a missing `enabled` or `notify` a
-/// switch that is on, and a missing `name` or `condition` is none.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RuleDraft {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// Written only when it is not the default, so a message rule reads as it
-    /// always has.
-    #[serde(default, skip_serializing_if = "is_default_trigger")]
-    pub trigger: Trigger,
-    /// Written only when the rule's actions are off.
-    #[serde(default = "enabled_by_default", skip_serializing_if = "is_enabled")]
-    pub enabled: bool,
-    /// Written only when the rule's notifications are off.
-    #[serde(default = "enabled_by_default", skip_serializing_if = "is_enabled")]
-    pub notify: bool,
-    pub actions: Vec<ModerationAction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub condition: Option<ModerationCondition>,
-}
-
-fn is_default_trigger(trigger: &Trigger) -> bool {
-    *trigger == Trigger::default()
-}
-
-fn is_enabled(enabled: &bool) -> bool {
-    *enabled
-}
-
-fn enabled_by_default() -> bool {
-    true
 }
 
 impl TryFrom<RuleDraft> for ModerationRule {

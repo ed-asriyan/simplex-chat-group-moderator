@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::message_rule;
-use crate::types::{
+use crate::ports::{
     AuthorHitsMessageRateLimit, AuthorHitsModerationRateLimit, AuthorJoinedRecently,
     ContainsInvisibleCharacters, ContainsLinksInList, ContainsLinksOutsideList,
     ContainsLinksOutsideTop100, ContainsRepeatedSequence, ContainsWords, ExceedsMaxCharacters,
@@ -8,7 +8,7 @@ use crate::types::{
     GroupHitsCharacterRateLimit, GroupHitsLineRateLimit, GroupHitsMessageRateLimit, IsBlank,
     MatchesExactMessage, MatchesRegex,
 };
-use crate::types::{KickAuthor, ModerateMessage, SetAuthorObserver};
+use crate::ports::{KickAuthor, ModerateMessage, SetAuthorObserver};
 
 #[tokio::test]
 async fn test_migrations_apply_successfully() {
@@ -224,7 +224,7 @@ async fn test_0022_migrates_existing_rules_into_condition_trees() {
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
     let loaded = repo.get_group_rules(&7).await.unwrap();
 
-    use crate::types::{ModerationAction, ModerationCondition};
+    use crate::ports::{ModerationAction, ModerationCondition};
     assert_eq!(
         loaded,
         vec![
@@ -363,7 +363,7 @@ async fn test_0025_renames_conditions_and_splits_floods() {
 
     apply(&mut conn).unwrap();
 
-    use crate::types::ModerationCondition as C;
+    use crate::ports::ModerationCondition as C;
     let conn = Arc::new(Mutex::new(conn));
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
     let loaded: Vec<C> = repo
@@ -529,7 +529,7 @@ async fn test_0026_splits_tri_state_actions_into_action_lists() {
 
     let conn = Arc::new(Mutex::new(conn));
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
-    use crate::types::ModerationAction;
+    use crate::ports::ModerationAction;
     let loaded = repo.get_group_rules(&11).await.unwrap();
     let actions: Vec<Vec<ModerationAction>> = loaded.into_iter().map(|rule| rule.actions).collect();
 
@@ -618,7 +618,7 @@ async fn test_deleting_a_group_row_cascades_through_the_whole_schema() {
     run(conn.clone()).await.unwrap();
 
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
-    use crate::types::{ModerationAction, ModerationCondition};
+    use crate::ports::{ModerationAction, ModerationCondition};
     let group_id = repo.save_owner(&800, "Cascade Group", &80).await.unwrap();
     repo.set_group_rules(
         &group_id,
@@ -728,7 +728,7 @@ async fn test_0031_renames_the_openai_moderation_condition_to_omni() {
     apply_through(&mut conn, usize::MAX).unwrap();
     let conn = Arc::new(Mutex::new(conn));
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
-    use crate::types::{CategoryTrigger, ModerationCondition, OpenAiCategoryTriggers};
+    use crate::ports::{CategoryTrigger, ModerationCondition, OpenAiCategoryTriggers};
     let rules = repo.get_group_rules(&7).await.unwrap();
     assert_eq!(
         rules[0].clone().condition.unwrap(),
@@ -786,7 +786,7 @@ async fn test_0033_moves_the_openai_instruction_condition_to_openrouter() {
     apply_through(&mut conn, usize::MAX).unwrap();
     let conn = Arc::new(Mutex::new(conn));
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
-    use crate::types::{ApiRetry, ModerationCondition};
+    use crate::ports::{ApiRetry, ModerationCondition};
     let rules = repo.get_group_rules(&8).await.unwrap();
     assert_eq!(
         rules[0].clone().condition.unwrap(),
@@ -842,7 +842,7 @@ async fn test_0027_keeps_existing_observer_restrictions_indefinite() {
 
     let conn = Arc::new(Mutex::new(conn));
     let repo = crate::moderator_repo_sqlite::SqliteModerationRepository::new(conn.clone());
-    use crate::types::ModerationAction;
+    use crate::ports::ModerationAction;
     let loaded = repo.get_group_rules(&12).await.unwrap();
     assert_eq!(
         loaded[0].actions.clone(),
@@ -878,31 +878,22 @@ fn schema(conn: &Connection) -> String {
     )
 }
 
-const SCHEMA_BEGIN: &str = "<!-- schema:begin -->\n```sql\n";
-const SCHEMA_END: &str = "```\n<!-- schema:end -->";
-
-/// The schema in `storage`'s card of the design document is the whole schema the
-/// migrations produce, so a change to the schema shows in review as a whole,
-/// not only as the new migration's delta, and the document cannot fall behind.
+/// `schema.sql` is the whole schema the migrations produce, so a change to the
+/// schema shows as a whole, not only as the new migration's delta, and the
+/// snapshot cannot fall behind.
 #[tokio::test]
-async fn the_design_shows_the_schema_the_migrations_produce() {
+async fn the_snapshot_is_the_schema_the_migrations_produce() {
     let conn = crate::test_db::test_db().await;
     let actual = schema(&conn.lock().expect("lock"));
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../design/README.md");
-    let design = std::fs::read_to_string(path).expect("design/README.md");
-    let begin = design
-        .find(SCHEMA_BEGIN)
-        .expect("the schema's begin marker")
-        + SCHEMA_BEGIN.len();
-    let end = design.find(SCHEMA_END).expect("the schema's end marker");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/schema.sql");
     if std::env::var_os("UPDATE_SCHEMA").is_some() {
-        let updated = format!("{}{actual}{}", &design[..begin], &design[end..]);
-        std::fs::write(path, updated).expect("write design/README.md");
+        std::fs::write(path, &actual).expect("write schema.sql");
         return;
     }
+    let snapshot = std::fs::read_to_string(path).expect("schema.sql");
     assert!(
-        design[begin..end] == actual,
-        "the schema in design/README.md is not the schema the migrations produce: \
+        snapshot == actual,
+        "schema.sql is not the schema the migrations produce: \
          run `UPDATE_SCHEMA=1 cargo test schema`"
     );
 }

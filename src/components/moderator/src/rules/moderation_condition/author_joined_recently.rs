@@ -9,15 +9,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The author joined the group less than `time_window_minutes` ago. Never
-/// matches members who were already in the group when the bot joined,
-/// since their join time is unknown.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct AuthorJoinedRecently {
-    pub time_window_minutes: u32,
-}
+use crate::ports::AuthorJoinedRecently;
 
 impl Condition for AuthorJoinedRecently {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

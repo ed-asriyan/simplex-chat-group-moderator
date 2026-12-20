@@ -7,16 +7,7 @@ use super::{Action, ActionContext, ActionReport, Effect, Silence, ActionOn};
 use crate::model::Err;
 use crate::rules::common::member::Member;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// Removes the author from the group, optionally with everything they wrote.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KickAuthor {
-    /// Whether to delete every message the author has sent in the group, as
-    /// opposed to leaving their history in place.
-    #[serde(default)]
-    pub delete_all_messages: bool,
-}
+use crate::ports::KickAuthor;
 
 impl Action for KickAuthor {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

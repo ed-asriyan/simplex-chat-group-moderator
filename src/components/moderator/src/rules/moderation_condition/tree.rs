@@ -4,6 +4,8 @@
 
 use super::ModerationCondition;
 use crate::model::Err;
+use crate::rules::moderation_condition::ModerationConditionChecks;
+use crate::rules::moderation_condition::ConditionLeaf;
 
 #[cfg(test)]
 mod tests;
@@ -152,11 +154,9 @@ fn title_of(condition: &ModerationCondition) -> String {
     title
 }
 
-impl ModerationCondition {
+pub(crate) trait ModerationConditionRules: Sized {
     /// The condition's name in words, as the editor titles it without the emoji.
-    pub(in crate::rules) fn title(&self) -> String {
-        title_of(self)
-    }
+    fn title(&self) -> String;
 
     /// Bring the condition's parameters into canonical form and check them
     /// against the limits.
@@ -172,7 +172,15 @@ impl ModerationCondition {
     /// half-filled widgets rather than from any intent. If that leaves the whole
     /// rule without a condition the save is rejected, because silently dropping
     /// a rule the owner believes exists is worse than an error.
-    pub fn normalize_and_validate(&mut self) -> Result<(), Err> {
+    fn normalize_and_validate(&mut self) -> Result<(), Err>;
+}
+
+impl ModerationConditionRules for ModerationCondition {
+    fn title(&self) -> String {
+        title_of(self)
+    }
+
+    fn normalize_and_validate(&mut self) -> Result<(), Err> {
         let placeholder = Self::All {
             conditions: Vec::new(),
         };

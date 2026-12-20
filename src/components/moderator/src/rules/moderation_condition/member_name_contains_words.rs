@@ -14,14 +14,7 @@ use crate::rules::common::member::Member;
 use crate::rules::common::words as filter;
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The member's name contains any of `keywords` as a whole word or phrase,
-/// seen through obfuscation (US-E31b).
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct MemberNameContainsWords {
-    pub keywords: Vec<String>,
-}
+use crate::ports::MemberNameContainsWords;
 
 /// Maximum length (in characters) of a single word.
 const MAX_KEYWORD_LENGTH: usize = 100;

@@ -101,7 +101,7 @@ mod common;
 mod moderation_action;
 mod moderation_condition;
 mod moderation_rule;
-mod trigger;
+pub(crate) mod trigger;
 
 #[cfg(test)]
 mod tests;
@@ -119,7 +119,6 @@ pub use moderation_action::{
 };
 pub use moderation_condition::{ConditionPorts, KeyUse, ModerationCondition, conditions};
 pub use moderation_rule::{ModerationRule, RuleDraft, TriggeredRule};
-pub use trigger::Trigger;
 pub use trigger::member_joined::{JoinAction, JoinCondition};
 pub use trigger::message_posted::{MessageAction, MessageCondition};
 

@@ -6,7 +6,8 @@ mod ai_gateway;
 mod model;
 mod openai;
 mod openrouter;
-pub mod ports;
+
+pub use ai_ports as ports;
 
 /// The providers, on the real APIs.
 pub fn new() -> Result<impl ports::Inbound, ports::Err> {

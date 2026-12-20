@@ -10,7 +10,7 @@ use chrono::Utc;
 use log::info;
 use tokio::time::Instant;
 
-use crate::glue::{DirectEvents, GroupEvents, PurgeClock, RestoreClock};
+use bot_glue::{DirectEvents, GroupEvents, PurgeClock, RestoreClock};
 
 /// How often SimpleX's events are taken: what a reply waits at most.
 const EVENTS_EVERY: Duration = Duration::from_millis(100);

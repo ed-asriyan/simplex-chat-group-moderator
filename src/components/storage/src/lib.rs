@@ -5,13 +5,14 @@ mod member_restore_repo_sqlite;
 mod migrations;
 mod moderator_repo_sqlite;
 mod moderator_repo_sqlite_rules;
-pub mod ports;
 mod storage;
 #[cfg(test)]
 mod test_db;
 #[cfg(test)]
 mod test_support;
 mod types;
+
+pub use storage_ports as ports;
 
 /// The database at `path`, created if there is none, brought to the latest
 /// migration.

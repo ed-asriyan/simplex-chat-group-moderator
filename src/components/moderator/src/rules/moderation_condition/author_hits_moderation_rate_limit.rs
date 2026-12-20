@@ -11,18 +11,7 @@ use super::{Condition, ConditionContext, Needs, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::rate_limit;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// At least `message_count` of the author's messages were moderated in the
-/// last `time_window_minutes`, this one included if another rule moderates
-/// it. 0 in either disables it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct AuthorHitsModerationRateLimit {
-    #[serde(default, deserialize_with = "rate_limit::zero_if_null")]
-    pub message_count: u32,
-    #[serde(default, deserialize_with = "rate_limit::zero_if_null")]
-    pub time_window_minutes: u32,
-}
+use crate::ports::AuthorHitsModerationRateLimit;
 
 impl Condition for AuthorHitsModerationRateLimit {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

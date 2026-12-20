@@ -2,8 +2,6 @@
 //! them, and hands the drivers to the schedule. It is the only code that knows
 //! every component, and it decides nothing.
 
-mod glue;
-mod late;
 mod schedule;
 
 use std::error::Error;
@@ -15,8 +13,7 @@ use clap::{Arg, Command};
 use env_logger::Builder;
 use log::{LevelFilter, info};
 
-use glue::{BotDmOut, DirectEvents, GroupEvents, ModeratorOut, PurgeClock, RestoreClock};
-use late::Late;
+use bot_glue::{BotDmOut, DirectEvents, GroupEvents, Late, ModeratorOut, PurgeClock, RestoreClock};
 
 type Err = Box<dyn Error + Send + Sync>;
 

@@ -7,7 +7,7 @@
 //! the tree is assembled in memory. The query count is therefore independent of
 //! how many rules the group has and how deeply nested they are.
 
-use crate::types::{
+use crate::ports::{
     AuthorHitsCharacterRateLimit, AuthorHitsLineRateLimit, AuthorHitsMessageRateLimit,
     AuthorHitsModerationRateLimit, AuthorJoinedRecently, ContainsFile, ContainsImage,
     ContainsInvisibleCharacters, ContainsLinksInList, ContainsLinksOutsideList,
@@ -17,15 +17,18 @@ use crate::types::{
     GroupHitsMessageRateLimit, IsBlank, MatchesExactMessage, MatchesRegex,
     MemberNameContainsLinksOutsideList, MemberNameContainsWords,
 };
-use crate::types::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
+use crate::ports::{KickAuthor, ModerateMessage, SendMemberMessage, SetAuthorObserver};
 use std::collections::HashMap;
 
-use crate::types::{
+use crate::ports::{
     ApiRetry, CategoryTrigger, Err, ModerationAction, ModerationCondition, OpenAiCategory,
     OpenAiCategoryTriggers, RuleDraft, Trigger,
 };
 use rusqlite::params;
 use std::sync::{Arc, Mutex};
+use crate::types::TriggerRules;
+use crate::types::OpenAiCategoryTriggersRules;
+use crate::types::OpenAiCategoryRules;
 
 /// Resolve every rule's actions for a whole group in one query, keyed by rule id
 /// and kept in `rank` order — the execution order the planner fixed when the

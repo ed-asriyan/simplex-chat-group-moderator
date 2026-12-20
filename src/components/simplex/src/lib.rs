@@ -5,7 +5,8 @@ mod adapter;
 mod consts;
 mod driver;
 mod message_split;
-pub mod ports;
+
+pub use simplex_ports as ports;
 
 /// Connects to the SimpleX CLI of `config`.
 pub async fn new(config: ports::Config) -> Result<impl ports::Inbound, ports::Err> {

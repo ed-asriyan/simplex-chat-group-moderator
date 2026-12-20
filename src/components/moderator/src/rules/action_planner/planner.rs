@@ -1,4 +1,5 @@
 use crate::model::ModerationAction;
+use crate::rules::moderation_action::ModerationActionRules;
 
 /// Returns true if performing `action` already achieves everything `other`
 /// would, making `other` redundant: when its effect is at least as strong on

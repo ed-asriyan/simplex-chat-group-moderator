@@ -8,7 +8,8 @@ mod application;
 mod bot_dm;
 mod model;
 mod out;
-pub mod ports;
+
+pub use bot_dm_ports as ports;
 
 /// The direct chats, on what `out` provides; the editor links it sends start
 /// with `webeditor_base_url`.

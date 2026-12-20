@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+bot_glue = { path = "../../glue/bot" }
 activity = { path = "../../components/activity" }
 ai = { path = "../../components/ai" }
 bot_dm = { path = "../../components/bot_dm" }

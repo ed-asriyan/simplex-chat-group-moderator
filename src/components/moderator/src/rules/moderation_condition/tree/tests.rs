@@ -3,6 +3,7 @@ use super::super::conditions::{
 };
 use super::ModerationCondition;
 use crate::model::{CategoryTrigger, OpenAiCategoryTriggers};
+use crate::rules::moderation_condition::tree::ModerationConditionRules;
 
 fn err_of(condition: &mut ModerationCondition) -> String {
     condition

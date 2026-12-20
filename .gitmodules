@@ -1,3 +1,4 @@
 [submodule ".claude/skills"]
 	path = .claude/skills
 	url = https://github.com/ed-asriyan/aidlc
+	branch = ports-and-glue

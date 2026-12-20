@@ -8,13 +8,7 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::domains::{find_domains, find_in_list};
 use crate::rules::common::{checks, domains};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message links to a domain covered by `domains`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsLinksInList {
-    pub domains: Vec<String>,
-}
+use crate::ports::ContainsLinksInList;
 
 impl Condition for ContainsLinksInList {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

@@ -2,7 +2,7 @@
 The bot and its web editor follow the method's [*Components and glue*](https://github.com/ed-asriyan/aidlc/blob/main/METHOD.md#components-and-glue).
 
 - **Ports** are `#[async_trait]` traits, so a port can be held as `dyn` (`Late<dyn bot_dm::ports::Inbound>`); a component takes its `Outbound` as a generic parameter. Each component has its own error alias, `type Err = Box<dyn Error + Send + Sync>`, and its own copy of every value type it exchanges: `moderator`, `storage` and `bot_dm` each have their own `ModerationAction`, and `moderator` and `storage` their own `ModerationCondition` and `RuleDraft`, field for field.
-- **A provider made after the glue that reaches it** is reached through `Late` (`src/apps/bot/src/late.rs`): `moderator` tells owners through `bot_dm`, and `bot_dm` is made from `moderator`. `Late` holds it by a weak reference, set once `bot_dm` is made, so the two do not keep each other alive.
+- **A provider made after the glue that reaches it** is reached through `Late` (`src/glue/bot/src/late.rs`): `moderator` tells owners through `bot_dm`, and `bot_dm` is made from `moderator`. `Late` holds it by a weak reference, set once `bot_dm` is made, so the two do not keep each other alive.
 - **`moderator` and `bot_dm` are pure**: they use only crates of pure computation (`async-trait`, `chrono`, `futures`, `icu_*`, `lz-str`, `regex`, `serde`), do no I/O and never read a clock — the time is handed in. What the bot decides is theirs; the other crates only keep, carry or ask. The architecture check checks it; do not loosen it, or any check, to make a change pass — a failure means the code is in the wrong place.
 - **Time and one loop.** `moderator` never reads a clock. The moderation path runs at the message's own time (`GroupMessage.timestamp`), a join at the time of the join (`MemberJoin.timestamp`); the restores and the purge of `activity` run at the time of the schedule's tick. The schedule (`src/apps/bot/src/schedule.rs`) runs every driver in one loop, one at a time: the restores at start-up and every minute, the purge at start-up and every hour, and in between the direct chats' events, then the groups', every 100 ms. Each take hands out only the events of its kind at the head of SimpleX's, so the bot handles them in the order they came — an owner's new rules never reach it before a join that came first — and a switch from one kind to the other waits for the next tick. So a message is never checked against a group halfway through being forgotten, or a member halfway through being restored. The loop ends at Ctrl-C, or when SimpleX's events fail, which they do once SimpleX is gone: the process then ends, and its supervisor starts it again.
 
@@ -107,9 +107,9 @@ A rule's condition is a **tree**, not a single predicate: besides the leaves the
   - 👥 the group as a whole, every member together (e.g. `👥 Group Hits Message Rate Limit`).
   - The composites are not detectors and take a shape of their own (`🧩 All of These Conditions Match (AND)`, `🔀 Any …`, `✖️ This Condition Does Not Match (NOT)`).
 
-1. **Domain:** create the module `rules/moderation_condition/<snake_name>.rs` — with its tests in `<snake_name>/tests.rs`, and the matching algorithm in `<snake_name>/filter.rs` when it is more than a few lines — holding a `pub struct` named after the variant, holding its parameters, and implement `Condition` for it — `normalize_and_validate` (its parameters are checked when an owner saves the rule), `describe` (so a `Not` around it can explain itself), plus whichever of `needs`, `depends_on_other_rules` and `key_uses` apply to it (each defaults to "nothing") — and `ConditionOn<S>` for what it is checked on: `should_moderate` (the matching; `ctx.subject` is the `GroupMessage`, or any `Member` for a condition on the member alone, and `ctx.ports` the repositories and AI providers). Then add one `Variant => module` line to `conditions!` in `rules/moderation_condition.rs`, and its name to the list of each trigger that takes it in `rules/trigger/<trigger>.rs` — that is the whole registration. Keep the matching pure and unit-tested. A condition never imports another one: code it shares with another condition goes in `rules/common/`.
-2. **Migration:** add `src/components/storage/src/migrations/NNNN_*.sql`, and regenerate the schema in `storage`'s card. A condition with scalar settings gets `moderation_condition__<name>` keyed by `condition_id`; a condition whose only parameter is a list gets just `moderation_condition__<name>__<subtable>`; a condition with no parameters needs no migration. No `group_id`, `rank` or `action_id` columns — those live on `moderation_rules` and `moderation_conditions`. Follow `storage`'s schema conventions.
-3. **Storage's copy:** copy the condition's type into `storage`'s `types.rs`, field for field, as a variant of its `ModerationCondition` — the glue's converters (`moderator_to_storage.rs`, `storage_to_moderator.rs`) gain the arm that moves it, and refuse to build until both copies agree. Then **read** it: load the new tables into `ConditionData` in `src/components/storage/src/moderator_repo_sqlite_rules.rs` (one group-wide query per table, via `load_condition_lists` / `load_condition_settings`) and add an arm to `build_condition` keyed on the type tag.
+1. **Domain:** add a `pub struct` named after the variant, holding its parameters, to `moderator`'s ports (`src/ports/moderator/src/lib.rs`), with its variant of `ModerationCondition` there. Create the module `rules/moderation_condition/<snake_name>.rs` — with its tests in `<snake_name>/tests.rs`, and the matching algorithm in `<snake_name>/filter.rs` when it is more than a few lines — and implement `Condition` for the struct — `normalize_and_validate` (its parameters are checked when an owner saves the rule), `describe` (so a `Not` around it can explain itself), plus whichever of `needs`, `depends_on_other_rules` and `key_uses` apply to it (each defaults to "nothing") — and `ConditionOn<S>` for what it is checked on: `should_moderate` (the matching; `ctx.subject` is the `GroupMessage`, or any `Member` for a condition on the member alone, and `ctx.ports` the repositories and AI providers). Then add one `Variant => module` line to `conditions!` in `rules/moderation_condition.rs`, and its name to the list of each trigger that takes it in `rules/trigger/<trigger>.rs` — that is the whole registration. Keep the matching pure and unit-tested. A condition never imports another one: code it shares with another condition goes in `rules/common/`.
+2. **Migration:** add `src/components/storage/src/migrations/NNNN_*.sql`, and regenerate `src/components/storage/schema.sql`. A condition with scalar settings gets `moderation_condition__<name>` keyed by `condition_id`; a condition whose only parameter is a list gets just `moderation_condition__<name>__<subtable>`; a condition with no parameters needs no migration. No `group_id`, `rank` or `action_id` columns — those live on `moderation_rules` and `moderation_conditions`. Follow `storage`'s schema conventions.
+3. **Storage's copy:** copy the condition's type into `storage`'s ports (`src/ports/storage/src/lib.rs`), field for field, as a variant of its `ModerationCondition` — the glue's converters (`moderator_to_storage.rs`, `storage_to_moderator.rs`) gain the arm that moves it, and refuse to build until both copies agree. Then **read** it: load the new tables into `ConditionData` in `src/components/storage/src/moderator_repo_sqlite_rules.rs` (one group-wide query per table, via `load_condition_lists` / `load_condition_settings`) and add an arm to `build_condition` keyed on the type tag.
 4. **Storage write:** add an arm to `insert_condition` in `src/components/storage/src/moderator_repo_sqlite.rs` that writes the settings row and/or list rows against `condition_id`.
 5. **Web editor:** add the condition's shape to `src/components/webeditor/rules-schema.json` as a new `oneOf` entry under `definitions.condition`, using the variant name as the `type` const so it matches the serde representation, and give it `options.summary`, `options.phrase` and `options.triggers` (the triggers whose lists name it; see *The web editor is schema-driven*). Title, description, field types, defaults and limits all come from that entry — **do not touch `editor.js`**. The actions are a sibling of condition on every rule (`properties.rules.items.properties.actions`), so no per-condition action wiring is needed.
 6. **Bug template:** Update `moderation-rule-bug.yml` to add the new rule's title (as it appears in `rules-schema.json`) to the `rule-type` dropdown options list so bug reporters can select it.
@@ -118,13 +118,13 @@ A rule's condition is a **tree**, not a single predicate: besides the leaves the
 Stored rules are the only thing that has to survive: the bot always sends the owner a freshly generated editor link, so old type tags never come back through a link. Do **not** add `#[serde(alias = ...)]`s or compatibility deserializers for old shapes. Instead, add a migration that rewrites the stored rows — update `moderation_conditions.type` and rename the condition's tables (`ALTER TABLE ... RENAME TO`) for a rename, or rebuild the affected nodes for a condition replaced by differently shaped ones. Precedents: `0025_neutral_condition_names.sql`, and `0031_openai_instruction_and_omni_rename.sql` / `0033_openrouter_instruction.sql` for a plain rename.
 
 **Adding an action type (do all of these).**
-`ModerationAction` (in `moderator/src/rules/moderation_action.rs`) is the **single source of truth** for actions: a `#[serde(tag = "type")]` enum, built by the `actions!` registry, whose variants each wrap a type of their own carrying the action's settings (`SendMemberMessage(SendMemberMessage { text: String })`, `ModerateMessage(ModerateMessage {})`, `SetAuthorObserver(SetAuthorObserver { duration_minutes: u32 })`, `KickAuthor(KickAuthor { delete_all_messages: bool })`); code outside `rules` names one through `rules::actions`. Like conditions, the PascalCase variant name is the serde `type` tag (URL hash, `rules-schema.json`, and the `moderation_actions.type` column), and its snake_case form is the `<name>` used for the `moderation_action__<name>` settings table.
+`ModerationAction` (in `moderator`'s ports, `src/ports/moderator/src/lib.rs`) is the **single source of truth** for actions: a `#[serde(tag = "type")]` enum, each of whose actions the `actions!` registry gives its module, whose variants each wrap a type of their own carrying the action's settings (`SendMemberMessage(SendMemberMessage { text: String })`, `ModerateMessage(ModerateMessage {})`, `SetAuthorObserver(SetAuthorObserver { duration_minutes: u32 })`, `KickAuthor(KickAuthor { delete_all_messages: bool })`); code outside `rules` names one through `rules::actions`. Like conditions, the PascalCase variant name is the serde `type` tag (URL hash, `rules-schema.json`, and the `moderation_actions.type` column), and its snake_case form is the `<name>` used for the `moderation_action__<name>` settings table.
 
 A rule carries a **list** of actions, and every variant must stay one indivisible thing the bot can do. Do **not** add a setting to an action that means "and also do that other action": the owner combines actions by listing them, and a bundled sub-action cannot be deduplicated against the same action coming from another rule. The list is a **set**, not a sequence: `action_planner` drops actions a stronger one already covers and orders the rest by `execution_rank` — the message to the member first, while they can still get it, then observer, then moderate, then kick, so the author is kicked last — and applies the same merge to a single rule's list when an owner saves it (`ModerationRule::normalize_and_validate`). The planner names no action: coverage is derived from what each one says it achieves (`Action::effect` — the message deleted, the author's history deleted, how long the author is silenced, whether they are removed, whether they were sent a message; one message to the member covers another whatever its text, so the member gets the first matched rule's alone), one action covering another when its effect is at least as strong on every count. So a new action is placed among the others by its `effect`, never by a new pair in `covers`; if what it achieves cannot be said in those terms, add the term to `Effect`.
 
-1. **Domain:** create the module `rules/moderation_action/<snake_name>.rs`, with its tests in `<snake_name>/tests.rs`, holding a `pub struct` named after the variant with its settings, and implement `Action` for it — `normalize_and_validate` (its settings are checked when an owner saves the rule), `effect`, `execution_rank` — and `ActionOn<S>` for what it is carried out on: `execute` (on `ctx.subject`, the `GroupMessage` or any `Member`, through `ctx.ports` — the `GroupModerator` and `MemberRestoreRepository` traits of the model; a failure of the bot's own records goes into `ActionReport::bookkeeping_error` rather than the error, so it does not call off the moderation). Then add one `Variant => module` line to `actions!` in `rules/moderation_action.rs`, and its name to the list of each trigger that takes it in `rules/trigger/<trigger>.rs` — the application carries out whatever the planner hands it (`execute_actions`) and needs no change. An action never imports another one. If the action needs a capability the messenger doesn't expose yet, add a method to `GroupModerator` in `moderator/src/model/outbound.rs`, meet it in `out.rs` with a function of `moderator`'s `Outbound`, add the same function to `simplex`'s `Inbound` (in `adapter.rs`, over `driver.rs`), and the glue's method between them.
-2. **Copies (owner notifications, storage):** copy the action's type, field for field, into `bot_dm`'s `model.rs` and render its notification text in `bot_dm`'s `application.rs`, and into `storage`'s `types.rs`; the glue's converters gain the arms that move it, and refuse to build until the copies agree.
-3. **Migration:** add `src/components/storage/src/migrations/NNNN_*.sql`, and regenerate the schema in `storage`'s card, creating `moderation_action__<name>` (keyed by `action_id` FK → `moderation_actions(id) ON DELETE CASCADE`) with one column per setting.
+1. **Domain:** create the module `rules/moderation_action/<snake_name>.rs`, with its tests in `<snake_name>/tests.rs`, and add a `pub struct` named after the variant with its settings, with its variant of `ModerationAction`, to `moderator`'s ports; in the module, implement `Action` for it — `normalize_and_validate` (its settings are checked when an owner saves the rule), `effect`, `execution_rank` — and `ActionOn<S>` for what it is carried out on: `execute` (on `ctx.subject`, the `GroupMessage` or any `Member`, through `ctx.ports` — the `GroupModerator` and `MemberRestoreRepository` traits of the model; a failure of the bot's own records goes into `ActionReport::bookkeeping_error` rather than the error, so it does not call off the moderation). Then add one `Variant => module` line to `actions!` in `rules/moderation_action.rs`, and its name to the list of each trigger that takes it in `rules/trigger/<trigger>.rs` — the application carries out whatever the planner hands it (`execute_actions`) and needs no change. An action never imports another one. If the action needs a capability the messenger doesn't expose yet, add a method to `GroupModerator` in `moderator/src/model/outbound.rs`, meet it in `out.rs` with a function of `moderator`'s `Outbound`, add the same function to `simplex`'s `Inbound` (in its ports, implemented in `adapter.rs` over `driver.rs`), and the glue's method between them.
+2. **Copies (owner notifications, storage):** copy the action's type, field for field, into `bot_dm`'s ports and render its notification text in `bot_dm`'s `application.rs`, and into `storage`'s ports; the glue's converters gain the arms that move it, and refuse to build until the copies agree.
+3. **Migration:** add `src/components/storage/src/migrations/NNNN_*.sql`, and regenerate `src/components/storage/schema.sql`, creating `moderation_action__<name>` (keyed by `action_id` FK → `moderation_actions(id) ON DELETE CASCADE`) with one column per setting.
 4. **Repository read/write:** resolve the new action in `load_actions` (one group-wide query, keyed by `rule_id` and ordered by `rank`) and persist it in `insert_actions` (both in `storage`'s `moderator_repo_sqlite*.rs`).
 5. **Web editor:** add the action as a new `oneOf` entry under `definitions.action` in `src/components/webeditor/rules-schema.json`, using the variant name as the `type` const and one field per setting, plus `options.execution_rank` (matching the action's `execution_rank`), `options.triggers` (the triggers whose lists name it), `options.covered_by` (the actions whose presence makes this one redundant, as `covers` derives it from the effects; `test_coverage_between_every_pair_of_actions` in `action_planner/tests.rs` pins the whole relation) and `options.summary`. `definitions.action` describes **one** action; the rule's `actions` array references it. No change to `editor.js`.
 6. **Bug template:** add the action's title to the `rule-action` dropdown in `moderation-rule-bug.yml`.
@@ -177,236 +177,7 @@ Moderation **actions** live in their own tables and are children of the rule:
 - Per-type settings: `moderation_action__<name>` (e.g. `moderation_action__kick_author`) keyed by `action_id` (FK → `moderation_actions(id) ON DELETE CASCADE`), holding that action's **settings** columns. A zero-setting action (e.g. `moderation_action__moderate_message`) still gets a table so the reference stays uniform.
 - `rule_id` is nullable purely because `ALTER TABLE ... ADD COLUMN` with a `REFERENCES` clause cannot be `NOT NULL` in SQLite. Do not "fix" this by rebuilding the table: with foreign keys enabled, `DROP TABLE` runs an implicit `DELETE FROM` that fires the `ON DELETE CASCADE` on every `moderation_action__<name>` row, and the pragma cannot be toggled inside the migration runner's transaction.
 
-The whole schema the migrations produce, generated by `cd src && UPDATE_SCHEMA=1 cargo test schema`, never edited by hand: the same test without the variable fails while it is out of date.
-
-<!-- schema:begin -->
-```sql
--- user_version 39
-
-CREATE TABLE "moderation_action__kick_author" (
-    action_id           INTEGER PRIMARY KEY
-        REFERENCES moderation_actions(id) ON DELETE CASCADE,
-    delete_all_messages BOOLEAN NOT NULL DEFAULT 0
-);
-
-CREATE TABLE moderation_action__moderate_message (
-    action_id INTEGER PRIMARY KEY
-        REFERENCES moderation_actions(id) ON DELETE CASCADE
-);
-
-CREATE TABLE moderation_action__send_member_message (
-    action_id INTEGER PRIMARY KEY
-        REFERENCES moderation_actions(id) ON DELETE CASCADE,
-    text      TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 1000)
-);
-
-CREATE TABLE "moderation_action__set_author_observer" (
-    action_id INTEGER PRIMARY KEY
-        REFERENCES moderation_actions(id) ON DELETE CASCADE
-, duration_minutes INTEGER NOT NULL DEFAULT 0);
-
-CREATE TABLE moderation_actions (
-    id   INTEGER PRIMARY KEY,
-    type TEXT NOT NULL
-, rule_id INTEGER REFERENCES moderation_rules(id) ON DELETE CASCADE, rank INTEGER NOT NULL DEFAULT 0);
-
-CREATE UNIQUE INDEX idx_moderation_actions_rule_id_rank ON moderation_actions (rule_id, rank);
-
-CREATE TABLE moderation_condition__author_hits_character_rate_limit (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    character_count     INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__author_hits_line_rate_limit (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    line_count          INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL,
-    chars_per_line      INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__author_hits_message_rate_limit" (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    message_count       INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__author_hits_moderation_rate_limit" (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    message_count       INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__author_joined_recently" (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__contains_links_in_list__domains" (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    domain       TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, domain)
-);
-
-CREATE TABLE "moderation_condition__contains_links_outside_list__domains" (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    domain       TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, domain)
-);
-
-CREATE TABLE "moderation_condition__contains_links_outside_top100__domains" (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    domain       TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, domain)
-);
-
-CREATE TABLE moderation_condition__contains_repeated_sequence (
-    condition_id INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    min_repeats  INTEGER NOT NULL,
-    min_length   INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__contains_words__keywords" (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    keyword      TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, keyword)
-);
-
-CREATE TABLE moderation_condition__exceeds_max_characters (
-    condition_id   INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    max_characters INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__exceeds_max_lines (
-    condition_id   INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    max_lines      INTEGER NOT NULL,
-    chars_per_line INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__exceeds_max_words (
-    condition_id INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    max_words    INTEGER NOT NULL
-);
-
-CREATE TABLE "moderation_condition__flagged_by_omni_moderation" (
-    condition_id INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    api_key      TEXT    NOT NULL
-, max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5), retry_delay_seconds INTEGER NOT NULL DEFAULT 1 CHECK (retry_delay_seconds BETWEEN 0 AND 10));
-
-CREATE TABLE "moderation_condition__flagged_by_omni_moderation__categories" (
-    condition_id      INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    category          TEXT    NOT NULL,
-    min_score_percent INTEGER NULL CHECK (min_score_percent BETWEEN 1 AND 100),
-    PRIMARY KEY (condition_id, category)
-);
-
-CREATE TABLE "moderation_condition__flagged_by_openrouter_instruction" (
-    condition_id INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    api_key      TEXT    NOT NULL,
-    model        TEXT    NOT NULL,
-    instruction  TEXT    NOT NULL
-, max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5), retry_delay_seconds INTEGER NOT NULL DEFAULT 1 CHECK (retry_delay_seconds BETWEEN 0 AND 10), context_messages INTEGER NOT NULL DEFAULT 0 CHECK (context_messages >= 0));
-
-CREATE TABLE moderation_condition__group_hits_character_rate_limit (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    character_count     INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__group_hits_line_rate_limit (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    line_count          INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL,
-    chars_per_line      INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__group_hits_message_rate_limit (
-    condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    message_count       INTEGER NOT NULL,
-    time_window_minutes INTEGER NOT NULL
-);
-
-CREATE TABLE moderation_condition__matches_exact_message (
-    condition_id   INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    case_sensitive BOOLEAN NOT NULL DEFAULT 0
-);
-
-CREATE TABLE moderation_condition__matches_exact_message__messages (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    message      TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, message)
-);
-
-CREATE TABLE moderation_condition__matches_regex__patterns (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    pattern      TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, pattern)
-);
-
-CREATE TABLE moderation_condition__member_name_contains_links_outside_list__domains (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    domain       TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, domain)
-);
-
-CREATE TABLE moderation_condition__member_name_contains_words__keywords (
-    condition_id INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    keyword      TEXT    NOT NULL,
-    PRIMARY KEY (condition_id, keyword)
-);
-
-CREATE TABLE moderation_conditions (
-    id        INTEGER PRIMARY KEY,
-    rule_id   INTEGER NOT NULL REFERENCES moderation_rules(id) ON DELETE CASCADE,
-    parent_id INTEGER          REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    rank      INTEGER NOT NULL,
-    type      TEXT    NOT NULL
-);
-
-CREATE INDEX idx_moderation_conditions_parent_id ON moderation_conditions (parent_id);
-
-CREATE INDEX idx_moderation_conditions_rule_id   ON moderation_conditions (rule_id);
-
-CREATE TABLE moderation_groups (
-    group_id           INTEGER PRIMARY KEY,
-    messenger_group_id INTEGER NOT NULL UNIQUE,
-    owner_id           INTEGER NOT NULL,
-    group_name         TEXT NOT NULL DEFAULT ''
-);
-
-CREATE INDEX idx_moderation_groups_owner_id
-    ON moderation_groups (owner_id);
-
-CREATE TABLE moderation_rules (
-    id       INTEGER PRIMARY KEY,
-    group_id INTEGER NOT NULL REFERENCES moderation_groups(group_id) ON DELETE CASCADE,
-    rank     INTEGER NOT NULL
-, name TEXT
-        CHECK (name IS NULL OR length(name) BETWEEN 1 AND 60), trigger TEXT NOT NULL DEFAULT 'message_posted'
-        CHECK (trigger IN ('message_posted', 'member_joined')), enabled BOOLEAN NOT NULL DEFAULT 1
-        CHECK (enabled IN (0, 1)), notify BOOLEAN NOT NULL DEFAULT 1
-        CHECK (notify IN (0, 1)));
-
-CREATE INDEX idx_moderation_rules_group_id ON moderation_rules (group_id);
-
-CREATE TABLE moderation_set_author_observer_restores (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    group_id   INTEGER NOT NULL REFERENCES moderation_groups(group_id) ON DELETE CASCADE,
-    member_id  INTEGER NOT NULL,
-    -- Unix seconds, UTC. Nobody reads this column by eye, and an integer
-    -- compares and sorts without a text format to agree on first
-    -- (`datetime(execute_at, 'unixepoch')` renders it when someone does look).
-    execute_at INTEGER NOT NULL,
-    -- One deadline per member: a later restriction of the same member replaces
-    -- the pending restore instead of adding a second one.
-    UNIQUE (group_id, member_id)
-);
-
-CREATE INDEX idx_moderation_set_author_observer_restores_execute_at
-    ON moderation_set_author_observer_restores (execute_at);
-```
-<!-- schema:end -->
-
+The whole schema the migrations produce is `src/components/storage/schema.sql`, generated by `cd src && UPDATE_SCHEMA=1 cargo test schema`, never edited by hand: the same test without the variable fails while it is out of date.
 
 ### activity
 **Responsible for:** counting, per member of a group and per group, the messages, characters, screen lines and moderations of the last while, each kept for the time it is handed (the longest window any rule reads); and, per group, the latest messages that stayed in the chat, for `FlaggedByOpenRouterInstruction` to send as context. The bot keeps them itself rather than asking SimpleX for its history.

@@ -7,11 +7,11 @@ mod instruction_context;
 mod tests;
 
 use super::{Condition, ConditionContext, KeyUse, Needs, ConditionOn};
-use crate::model::{ApiRetry, Err, GroupMessage};
+use crate::model::{Err, GroupMessage};
 use crate::rules::common::api_key::normalize as normalize_api_key;
 use crate::rules::common::api_retry;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use crate::ports::FlaggedByOpenRouterInstruction;
 
 const TITLE: &str = "Flagged by OpenRouter Instruction";
 
@@ -46,23 +46,6 @@ pub const MAX_OPENROUTER_CONTEXT_MESSAGES: u32 = 10;
 /// it. The schema asks for one short sentence; this holds a model that ignores
 /// that to a notification's worth.
 const MAX_MODEL_REASON_LENGTH: usize = 200;
-
-/// A `model` on OpenRouter, asked with the owner's own OpenRouter
-/// `api_key` and given the owner's `instruction`, answers that the message
-/// is what the instruction describes. Sends the message text to OpenRouter
-/// and the provider it routes to, together with up to `context_messages`
-/// of the group's messages that came before it, for the model to read but
-/// not judge; a message with no text is never sent and never matches.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FlaggedByOpenRouterInstruction {
-    pub api_key: String,
-    pub model: String,
-    pub instruction: String,
-    #[serde(default)]
-    pub context_messages: u32,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
-}
 
 impl Condition for FlaggedByOpenRouterInstruction {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

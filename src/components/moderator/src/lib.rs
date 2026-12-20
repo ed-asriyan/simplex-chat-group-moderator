@@ -8,8 +8,9 @@ mod fakes;
 mod model;
 mod moderator;
 mod out;
-pub mod ports;
 mod rules;
+
+pub use moderator_ports as ports;
 
 /// The moderator, on what `out` provides.
 pub fn new<O: ports::Outbound + 'static>(out: O) -> impl ports::Inbound {

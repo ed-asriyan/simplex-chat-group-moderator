@@ -9,14 +9,7 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::domains::{domain_matches, find_domains};
 use crate::rules::common::{checks, domains};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message links to a domain covered neither by the built-in top-100
-/// list nor by `domains`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsLinksOutsideTop100 {
-    pub domains: Vec<String>,
-}
+use crate::ports::ContainsLinksOutsideTop100;
 
 impl Condition for ContainsLinksOutsideTop100 {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

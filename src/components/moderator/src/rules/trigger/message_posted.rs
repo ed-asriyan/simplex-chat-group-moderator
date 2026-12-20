@@ -5,6 +5,9 @@ use crate::model::GroupMessage;
 use crate::rules::moderation_action::trigger_actions;
 use crate::rules::moderation_condition::trigger_conditions;
 use crate::rules::trigger::Trigger;
+use crate::rules::moderation_action::ModerationActionRules;
+use crate::rules::moderation_condition::ModerationConditionChecks;
+use crate::rules::moderation_condition::tree::ModerationConditionRules;
 
 trigger_conditions! {
     MessageCondition on GroupMessage, Trigger::MessagePosted;

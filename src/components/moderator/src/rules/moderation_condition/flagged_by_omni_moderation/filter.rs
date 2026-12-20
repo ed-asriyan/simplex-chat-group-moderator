@@ -11,6 +11,8 @@
 use crate::model::{
     CategoryTrigger, OpenAiCategory, OpenAiCategoryTriggers, OpenAiModerationResult,
 };
+use crate::model::types::OpenAiCategoryTriggersRules;
+use crate::model::types::OpenAiCategoryRules;
 /// The reason `verdict` trips `triggers`, or `None` when no category does.
 ///
 /// Categories are ORed: one is enough. The reason lists every category that

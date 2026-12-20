@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, params};
 use std::sync::{Arc, Mutex};
 
-use crate::types::{Err, MessengerGroupId, ScheduledMemberRestore, UserId};
+use crate::ports::{Err, MessengerGroupId, ScheduledMemberRestore, UserId};
 
 pub struct SqliteMemberRestoreRepository {
     conn: Arc<Mutex<Connection>>,

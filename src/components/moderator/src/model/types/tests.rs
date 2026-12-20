@@ -172,7 +172,11 @@ fn test_group_config_json_is_the_rules_alone() {
 // The configuration with rules for both triggers (US-C1, US-C2)
 // ---------------------------------------------------------------------------
 
-use super::{Trigger, TriggerEvent};
+use super::TriggerEvent;
+use crate::ports::Trigger;
+use crate::model::types::TriggerEventRules;
+use crate::model::types::OpenAiCategoryTriggersRules;
+use crate::model::types::OpenAiCategoryRules;
 
 // US-C1, US-G13, US-G19: the link's JSON carries the rules of both triggers with
 // their two switches, off ones included; a switch that is on is left out.

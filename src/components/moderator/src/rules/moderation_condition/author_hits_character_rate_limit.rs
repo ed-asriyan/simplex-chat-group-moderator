@@ -7,20 +7,8 @@ mod tests;
 
 use super::{Condition, ConditionContext, Needs, ConditionOn};
 use crate::model::{Err, GroupMessage};
-use crate::rules::common::rate_limit;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The author wrote at least `character_count` characters in the last
-/// `time_window_minutes`, this message's own characters included. 0 in
-/// either disables it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct AuthorHitsCharacterRateLimit {
-    #[serde(default, deserialize_with = "rate_limit::zero_if_null")]
-    pub character_count: u32,
-    #[serde(default, deserialize_with = "rate_limit::zero_if_null")]
-    pub time_window_minutes: u32,
-}
+use crate::ports::AuthorHitsCharacterRateLimit;
 
 impl Condition for AuthorHitsCharacterRateLimit {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

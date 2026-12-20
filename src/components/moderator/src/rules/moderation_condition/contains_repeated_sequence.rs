@@ -8,15 +8,7 @@ mod tests;
 use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// Some sequence of at least `min_length` characters appears at least
-/// `min_repeats` times in a row.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsRepeatedSequence {
-    pub min_repeats: u32,
-    pub min_length: u32,
-}
+use crate::ports::ContainsRepeatedSequence;
 
 impl Condition for ContainsRepeatedSequence {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

@@ -9,15 +9,7 @@ use super::{Condition, ConditionContext, Needs, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::{checks, rate_limit};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The group received at least `message_count` messages in the last
-/// `time_window_minutes`, from all its members, this one included.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct GroupHitsMessageRateLimit {
-    pub message_count: u32,
-    pub time_window_minutes: u32,
-}
+use crate::ports::GroupHitsMessageRateLimit;
 
 impl Condition for GroupHitsMessageRateLimit {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

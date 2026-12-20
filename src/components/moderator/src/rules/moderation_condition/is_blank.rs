@@ -8,14 +8,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use async_trait::async_trait;
 use crate::rules::common::invisible::is_invisible;
-use serde::{Deserialize, Serialize};
-
-/// The message consists only of whitespace, line breaks and invisible
-/// characters, or has no characters at all — and carries nothing else. A
-/// message with an attachment is never blank, however empty its caption
-/// is: a picture is not an empty message, it is a picture.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct IsBlank {}
+use crate::ports::IsBlank;
 
 impl Condition for IsBlank {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

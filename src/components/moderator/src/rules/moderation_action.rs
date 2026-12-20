@@ -25,7 +25,7 @@ mod tests;
 
 use crate::model::{Err, GroupMessage, JoinAction, MemberJoin, MessageAction};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+pub use crate::ports::ModerationAction;
 
 pub use context::ActionPorts;
 pub(in crate::rules) use context::{ActionContext, ActionReport};
@@ -85,26 +85,31 @@ pub(in crate::rules) trait TriggerAction:
     fn leaf(&self) -> &dyn ActionOn<Self::Subject>;
 }
 
-/// Declares every action — one line each, `Variant => module` — and builds
-/// [`ModerationAction`] from them.
+/// A [`ModerationAction`] as the engine reads it: the action it is, and the
+/// name its JSON tags it with.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(in crate::rules) trait ActionLeaf {
+    fn as_leaf(&self) -> &dyn Action;
+
+    fn as_leaf_mut(&mut self) -> &mut dyn Action;
+
+    /// The serde tag: the variant's name, as the rules JSON, the editor and
+    /// the database spell it.
+    fn type_name(&self) -> &'static str;
+}
+
+/// Declares every action of [`ModerationAction`] — one line each, `Variant =>
+/// module` —, the module that carries it out.
 macro_rules! actions {
     ($($variant:ident => $module:ident,)*) => {
         $(mod $module;)*
 
         /// Every action's own type, for code that builds or reads one.
         pub mod actions {
-            $(pub use super::$module::$variant;)*
+            $(pub use crate::ports::$variant;)*
         }
 
-        /// An action as an owner writes it: any action. Not `Copy`: an action
-        /// may carry the owner's text (`SendMemberMessage`, US-F5).
-        #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-        #[serde(tag = "type")]
-        pub enum ModerationAction {
-            $($variant($module::$variant),)*
-        }
-
-        impl ModerationAction {
+        impl ActionLeaf for ModerationAction {
             fn as_leaf(&self) -> &dyn Action {
                 match self {
                     $(Self::$variant(action) => action,)*
@@ -117,9 +122,7 @@ macro_rules! actions {
                 }
             }
 
-            /// The serde tag: the variant's name, as the rules JSON, the editor
-            /// and the database spell it.
-            pub fn type_name(&self) -> &'static str {
+            fn type_name(&self) -> &'static str {
                 match self {
                     $(Self::$variant(_) => stringify!($variant),)*
                 }
@@ -188,23 +191,33 @@ macro_rules! trigger_actions {
 }
 pub(in crate::rules) use trigger_actions;
 
-impl ModerationAction {
+pub(crate) trait ModerationActionRules: Sized {
     /// Checks and canonicalizes one action's own parameters, the way
     /// `ModerationCondition::normalize_and_validate` does for one condition.
-    pub fn normalize_and_validate(&mut self) -> Result<(), Err> {
+    fn normalize_and_validate(&mut self) -> Result<(), Err>;
+
+    fn effect(&self) -> Effect;
+
+    fn execution_rank(&self) -> u8;
+
+    /// The action as the editor titles it, without the emoji.
+    fn title(&self) -> &'static str;
+}
+
+impl ModerationActionRules for ModerationAction {
+    fn normalize_and_validate(&mut self) -> Result<(), Err> {
         self.as_leaf_mut().normalize_and_validate()
     }
 
-    pub(in crate::rules) fn effect(&self) -> Effect {
+    fn effect(&self) -> Effect {
         self.as_leaf().effect()
     }
 
-    pub(in crate::rules) fn execution_rank(&self) -> u8 {
+    fn execution_rank(&self) -> u8 {
         self.as_leaf().execution_rank()
     }
 
-    /// The action as the editor titles it, without the emoji.
-    pub(in crate::rules) fn title(&self) -> &'static str {
+    fn title(&self) -> &'static str {
         self.as_leaf().title()
     }
 }

@@ -9,16 +9,10 @@ use crate::model::{Err, GroupMessage};
 use crate::rules::common::words as filter;
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use crate::ports::ContainsWords;
 
 /// Maximum length (in characters) of a single keyword.
 const MAX_KEYWORD_LENGTH: usize = 100;
-
-/// The message contains any of `keywords`, seen through obfuscation.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ContainsWords {
-    pub keywords: Vec<String>,
-}
 
 impl Condition for ContainsWords {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

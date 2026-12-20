@@ -12,22 +12,10 @@ mod tests;
 use super::{Action, ActionContext, ActionOn, ActionReport, Effect};
 use crate::model::{Err, GroupMessage};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
+use crate::ports::SendMemberMessage;
 
 /// The longest text an owner may write, in characters (US-F5, US-C2).
 pub const MAX_MEMBER_MESSAGE_CHARS: usize = 1000;
-
-/// Sends the author `text`, exactly as the owner wrote it, in SimpleX Markdown
-/// (US-F5). An empty text, or one longer than [`MAX_MEMBER_MESSAGE_CHARS`], is
-/// refused when the owner saves the rule (US-C2). A message to the member
-/// covers another one, so the member gets the first matched rule's alone
-/// (US-F4). When it cannot reach the member, the rule's other actions are
-/// carried out all the same, and the owner's notification names it as sent
-/// (US-F6, US-D2).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SendMemberMessage {
-    pub text: String,
-}
 
 impl Action for SendMemberMessage {
     /// The text is the owner's, so it is checked and never changed. A text of

@@ -3,6 +3,8 @@ use super::*;
 use crate::model::{
     CategoryTrigger, OpenAiCategory, OpenAiCategoryTriggers, OpenAiModerationResult,
 };
+use crate::model::types::OpenAiCategoryTriggersRules;
+use crate::model::types::OpenAiCategoryRules;
 
 fn verdict(flagged: &[OpenAiCategory], scores: &[(OpenAiCategory, f64)]) -> OpenAiModerationResult {
     OpenAiModerationResult {

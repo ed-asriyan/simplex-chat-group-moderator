@@ -6,11 +6,7 @@ mod tests;
 use super::{Action, ActionContext, ActionReport, Effect, ActionOn};
 use crate::model::{Err, GroupMessage};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// Deletes the message that matched, and nothing else.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ModerateMessage {}
+use crate::ports::ModerateMessage;
 
 impl Action for ModerateMessage {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {

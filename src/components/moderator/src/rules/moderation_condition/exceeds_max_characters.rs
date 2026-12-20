@@ -7,13 +7,7 @@ use super::{Condition, ConditionContext, ConditionOn};
 use crate::model::{Err, GroupMessage};
 use crate::rules::common::checks;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-
-/// The message is longer than `max_characters` characters.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ExceedsMaxCharacters {
-    pub max_characters: u32,
-}
+use crate::ports::ExceedsMaxCharacters;
 
 impl Condition for ExceedsMaxCharacters {
     fn normalize_and_validate(&mut self) -> Result<(), Err> {
