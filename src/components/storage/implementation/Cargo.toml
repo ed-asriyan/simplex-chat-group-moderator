@@ -1,12 +1,17 @@
 [package]
-name = "bot_dm"
+name = "storage"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-bot_dm_ports = { path = "../../ports/bot_dm" }
+storage_ports = { path = "../ports" }
 async-trait.workspace = true
-lz-str.workspace = true
+chrono.workspace = true
+include_dir.workspace = true
+log.workspace = true
+rand.workspace = true
+rusqlite.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -1,18 +1,18 @@
 [package]
-name = "moderator"
+name = "simplex"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-moderator_ports = { path = "../../ports/moderator" }
+simplex_ports = { path = "../ports" }
+async-stream.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
 futures.workspace = true
-icu_normalizer.workspace = true
-icu_properties.workspace = true
-regex.workspace = true
-serde.workspace = true
+log.workspace = true
 serde_json.workspace = true
+simploxide-client.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

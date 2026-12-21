@@ -31,9 +31,7 @@ ENV LD_PRELOAD=/usr/lib/libfaketimeMT.so.1 \
 FROM rust:1.100-bookworm AS dev
 WORKDIR /app/src
 COPY src/Cargo.toml src/Cargo.lock ./
-COPY src/ports/ ports/
 COPY src/components/ components/
-COPY src/glue/ glue/
 COPY src/apps/ apps/
 
 FROM dev AS test

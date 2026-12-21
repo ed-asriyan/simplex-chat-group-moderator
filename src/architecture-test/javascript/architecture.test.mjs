@@ -1,5 +1,5 @@
 // The rules of the method's *Components and glue* that can be seen on the source of every component in
-// JavaScript: a directory of `src/components/` without a `Cargo.toml` (the web editor, static files the browser
+// JavaScript: the components without ports that `WITHOUT_PORTS` names (the web editor, static files the browser
 // loads). It has no ports and no glue: the bot reaches it only by the link it sends, so what is left to check is
 // that it depends on no other component: every file it names by a relative path (a script, a stylesheet,
 // a `fetch`, an `import`) is one of its own.
@@ -11,11 +11,10 @@ import { test } from 'node:test';
 
 const SRC = path.resolve(import.meta.dirname, '../..');
 
-const components = readdirSync(path.join(SRC, 'components'), { withFileTypes: true })
-    .filter(e => e.isDirectory())
-    .map(e => path.join(SRC, 'components', e.name))
-    .filter(dir => !existsSync(path.join(dir, 'Cargo.toml')))
-    .sort();
+/** The components without ports: the check in Rust names the same, and checks every other component. */
+const WITHOUT_PORTS = ['webeditor'];
+
+const components = WITHOUT_PORTS.map(name => path.join(SRC, 'components', name));
 
 /** The paths a file names: `src` and `href` in HTML, `import` and `fetch` in JavaScript. */
 const REFERENCES = {
@@ -33,6 +32,14 @@ const relative = ref => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\$\{|\$[0-9])/i.test(ref
 
 test('there is code in JavaScript to check', () => {
     assert.ok(components.length > 0, 'no component in JavaScript');
+});
+
+test('a component named without ports is there, without ports', () => {
+    for (const component of components) {
+        const where = path.relative(SRC, component);
+        assert.ok(existsSync(component), `${where}: named without ports, and not there`);
+        assert.ok(!existsSync(path.join(component, 'ports')), `${where}: named without ports, and has them`);
+    }
 });
 
 test('a component in JavaScript names only its own files', () => {

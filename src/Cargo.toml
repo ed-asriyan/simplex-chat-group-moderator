@@ -1,13 +1,13 @@
-# Every component is a crate of its own, `components/<name>`, with its ports a
-# crate of their own, `ports/<name>`; it depends on its own ports and on nothing
-# else of the workspace. The glue, `glue/<app>`, depends on the ports only, and
-# an app, `apps/<app>`, on the components and its glue.
+# Every component is two crates: its ports, `components/<name>/ports`, which
+# depend on nothing of the workspace, and its implementation,
+# `components/<name>/implementation`, which depends on its own ports and on
+# nothing else of the workspace. An app, `apps/<app>`, makes the components and
+# joins them by its glue, which sees their ports only.
 [workspace]
 resolver = "3"
-members = ["ports/*", "components/*", "glue/*", "apps/*"]
-# The web editor is a component too, but not a crate: its tests are the
-# end-to-end tests.
-exclude = ["components/webeditor", "architecture-test"]
+members = ["components/*/ports", "components/*/implementation", "apps/*"]
+# The architecture check is a crate of its own, with its own lock.
+exclude = ["architecture-test"]
 
 [workspace.package]
 version = "0.1.0"

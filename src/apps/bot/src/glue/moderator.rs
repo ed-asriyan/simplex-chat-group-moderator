@@ -19,7 +19,7 @@ use super::convert::{
     activity_to_moderator, ai_to_moderator, moderator_to_activity, moderator_to_ai,
     moderator_to_bot_dm, moderator_to_simplex, moderator_to_storage, storage_to_moderator,
 };
-use crate::late::Late;
+use super::late::Late;
 
 pub struct ModeratorOut<M, S, A, I> {
     pub bot_dm: Arc<Late<dyn bot_dm_ports::Inbound>>,

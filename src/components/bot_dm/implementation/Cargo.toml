@@ -1,16 +1,12 @@
 [package]
-name = "ai"
+name = "bot_dm"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-ai_ports = { path = "../../ports/ai" }
+bot_dm_ports = { path = "../ports" }
 async-trait.workspace = true
-log.workspace = true
-reqwest.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-tokio.workspace = true
+lz-str.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

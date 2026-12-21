@@ -1,12 +1,16 @@
 [package]
-name = "activity"
+name = "ai"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-activity_ports = { path = "../../ports/activity" }
+ai_ports = { path = "../ports" }
 async-trait.workspace = true
-chrono.workspace = true
+log.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

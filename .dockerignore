@@ -3,8 +3,6 @@
 *
 !src/Cargo.toml
 !src/Cargo.lock
-!src/ports/
 !src/components/
-!src/glue/
 !src/apps/
 src/components/webeditor/
