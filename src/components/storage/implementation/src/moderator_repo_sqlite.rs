@@ -372,21 +372,7 @@ fn insert_condition(
             )
             .map_err(|e| -> Err { e.to_string().into() })?;
         }
-        ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-            api_key,
-            triggers,
-            retry,
-        }) => {
-            tx.execute(
-                "INSERT INTO moderation_condition__flagged_by_omni_moderation (condition_id, api_key, max_attempts, retry_delay_seconds) VALUES (?1, ?2, ?3, ?4)",
-                params![
-                    condition_id,
-                    api_key,
-                    retry.max_attempts,
-                    retry.retry_delay_seconds
-                ],
-            )
-            .map_err(|e| -> Err { e.to_string().into() })?;
+        ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration { triggers }) => {
             let mut stmt = tx
                 .prepare(
                     "INSERT INTO moderation_condition__flagged_by_omni_moderation__categories (condition_id, category, min_score_percent) VALUES (?1, ?2, ?3)",
@@ -408,19 +394,10 @@ fn insert_condition(
             model,
             instruction,
             context_messages,
-            retry,
         }) => {
             tx.execute(
-                "INSERT INTO moderation_condition__flagged_by_openrouter_instruction (condition_id, api_key, model, instruction, context_messages, max_attempts, retry_delay_seconds) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![
-                    condition_id,
-                    api_key,
-                    model,
-                    instruction,
-                    context_messages,
-                    retry.max_attempts,
-                    retry.retry_delay_seconds
-                ],
+                "INSERT INTO moderation_condition__flagged_by_openrouter_instruction (condition_id, api_key, model, instruction, context_messages) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![condition_id, api_key, model, instruction, context_messages],
             )
             .map_err(|e| -> Err { e.to_string().into() })?;
         }

@@ -1,4 +1,4 @@
--- user_version 39
+-- user_version 40
 
 CREATE TABLE "moderation_action__kick_author" (
     action_id           INTEGER PRIMARY KEY
@@ -105,11 +105,6 @@ CREATE TABLE moderation_condition__exceeds_max_words (
     max_words    INTEGER NOT NULL
 );
 
-CREATE TABLE "moderation_condition__flagged_by_omni_moderation" (
-    condition_id INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,
-    api_key      TEXT    NOT NULL
-, max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5), retry_delay_seconds INTEGER NOT NULL DEFAULT 1 CHECK (retry_delay_seconds BETWEEN 0 AND 10));
-
 CREATE TABLE "moderation_condition__flagged_by_omni_moderation__categories" (
     condition_id      INTEGER NOT NULL REFERENCES moderation_conditions(id) ON DELETE CASCADE,
     category          TEXT    NOT NULL,
@@ -122,7 +117,7 @@ CREATE TABLE "moderation_condition__flagged_by_openrouter_instruction" (
     api_key      TEXT    NOT NULL,
     model        TEXT    NOT NULL,
     instruction  TEXT    NOT NULL
-, max_attempts INTEGER NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 5), retry_delay_seconds INTEGER NOT NULL DEFAULT 1 CHECK (retry_delay_seconds BETWEEN 0 AND 10), context_messages INTEGER NOT NULL DEFAULT 0 CHECK (context_messages >= 0));
+, context_messages INTEGER NOT NULL DEFAULT 0 CHECK (context_messages >= 0));
 
 CREATE TABLE moderation_condition__group_hits_character_rate_limit (
     condition_id        INTEGER PRIMARY KEY REFERENCES moderation_conditions(id) ON DELETE CASCADE,

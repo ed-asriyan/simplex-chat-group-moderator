@@ -24,6 +24,19 @@ pub struct GroupConfig {
     pub rules: Vec<ModerationRule>,
 }
 
+pub(crate) trait ApiRetryRules: Sized {
+    /// What every AI condition does (US-E25, US-E26): up to 3 calls, 5 seconds
+    /// apart.
+    const STANDARD: Self;
+}
+
+impl ApiRetryRules for ApiRetry {
+    const STANDARD: Self = Self {
+        max_attempts: 3,
+        retry_delay_seconds: 5,
+    };
+}
+
 #[cfg(test)]
 use crate::ports::Trigger;
 
