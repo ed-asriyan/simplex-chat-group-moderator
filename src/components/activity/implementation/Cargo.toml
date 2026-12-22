@@ -1,0 +1,15 @@
+[package]
+name = "activity"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+activity_ports = { path = "../ports" }
+async-trait.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

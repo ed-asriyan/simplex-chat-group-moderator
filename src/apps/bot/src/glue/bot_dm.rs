@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use bot_dm::ports::{Err, GroupId, GroupSummary, MessengerGroup, UserId};
+use bot_dm_ports::{Err, GroupId, GroupSummary, MessengerGroup, UserId};
 
 use super::convert::{bot_dm_to_moderator, moderator_to_bot_dm};
 
@@ -14,10 +14,10 @@ pub struct BotDmOut<M, D> {
 }
 
 #[async_trait]
-impl<M, D> bot_dm::ports::Outbound for BotDmOut<M, D>
+impl<M, D> bot_dm_ports::Outbound for BotDmOut<M, D>
 where
-    M: simplex::ports::Inbound,
-    D: moderator::ports::Inbound,
+    M: simplex_ports::Inbound,
+    D: moderator_ports::Inbound,
 {
     async fn send_dm(&self, user_id: UserId, text: String) -> Result<(), Err> {
         self.simplex.send_dm(user_id, text).await

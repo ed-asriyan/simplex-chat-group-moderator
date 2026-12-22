@@ -1,8 +1,8 @@
 //! `moderator`'s types as `bot_dm`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use bot_dm::ports as bot_dm_;
-use moderator::ports as moderator_;
+use bot_dm_ports as bot_dm_;
+use moderator_ports as moderator_;
 
 pub fn group_summary_list_to_bot_dm(
     values: Vec<moderator_::GroupSummary>,

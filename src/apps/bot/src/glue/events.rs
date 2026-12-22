@@ -14,8 +14,8 @@ pub struct DirectEvents<M, B> {
     pub bot_dm: Arc<B>,
 }
 
-impl<M: simplex::ports::Inbound, B: bot_dm::ports::Inbound> DirectEvents<M, B> {
-    pub async fn tick(&self) -> Result<(), simplex::ports::Err> {
+impl<M: simplex_ports::Inbound, B: bot_dm_ports::Inbound> DirectEvents<M, B> {
+    pub async fn tick(&self) -> Result<(), simplex_ports::Err> {
         for event in self.simplex.take_direct_events().await? {
             if let Err(e) = self
                 .bot_dm
@@ -35,8 +35,8 @@ pub struct GroupEvents<M, D> {
     pub moderator: Arc<D>,
 }
 
-impl<M: simplex::ports::Inbound, D: moderator::ports::Inbound> GroupEvents<M, D> {
-    pub async fn tick(&self) -> Result<(), simplex::ports::Err> {
+impl<M: simplex_ports::Inbound, D: moderator_ports::Inbound> GroupEvents<M, D> {
+    pub async fn tick(&self) -> Result<(), simplex_ports::Err> {
         for event in self.simplex.take_group_events().await? {
             if let Err(e) = self
                 .moderator

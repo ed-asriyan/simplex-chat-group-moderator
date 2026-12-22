@@ -1,8 +1,8 @@
 //! `storage`'s types as `moderator`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use moderator::ports as moderator_;
-use storage::ports as storage_;
+use moderator_ports as moderator_;
+use storage_ports as storage_;
 
 fn api_retry_to_moderator(
     storage_::ApiRetry {

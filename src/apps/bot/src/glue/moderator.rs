@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use moderator::ports::{
+use moderator_ports::{
     ApiRetry, Err, Group, GroupId, GroupMemberRole, GroupSummary, InstructionContextMessage,
     KeyCheck, MessageId, MessengerGroupId, ModerationReport, OpenAiModerationResult,
     OpenRouterInstructionVerdict, RecentGroupMessage, RuleDraft, ScheduledMemberRestore, UserId,
@@ -19,10 +19,10 @@ use super::convert::{
     activity_to_moderator, ai_to_moderator, moderator_to_activity, moderator_to_ai,
     moderator_to_bot_dm, moderator_to_simplex, moderator_to_storage, storage_to_moderator,
 };
-use crate::late::Late;
+use super::late::Late;
 
 pub struct ModeratorOut<M, S, A, I> {
-    pub bot_dm: Arc<Late<dyn bot_dm::ports::Inbound>>,
+    pub bot_dm: Arc<Late<dyn bot_dm_ports::Inbound>>,
     pub simplex: Arc<M>,
     pub storage: Arc<S>,
     pub activity: Arc<A>,
@@ -30,12 +30,12 @@ pub struct ModeratorOut<M, S, A, I> {
 }
 
 #[async_trait]
-impl<M, S, A, I> moderator::ports::Outbound for ModeratorOut<M, S, A, I>
+impl<M, S, A, I> moderator_ports::Outbound for ModeratorOut<M, S, A, I>
 where
-    M: simplex::ports::Inbound,
-    S: storage::ports::Inbound,
-    A: activity::ports::Inbound,
-    I: ai::ports::Inbound,
+    M: simplex_ports::Inbound,
+    S: storage_ports::Inbound,
+    A: activity_ports::Inbound,
+    I: ai_ports::Inbound,
 {
     async fn notify_moderation(
         &self,

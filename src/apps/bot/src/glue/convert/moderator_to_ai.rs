@@ -1,8 +1,8 @@
 //! `moderator`'s types as `ai`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use ai::ports as ai_;
-use moderator::ports as moderator_;
+use ai_ports as ai_;
+use moderator_ports as moderator_;
 
 pub fn api_retry_to_ai(
     moderator_::ApiRetry {

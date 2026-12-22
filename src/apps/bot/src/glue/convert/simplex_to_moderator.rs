@@ -1,8 +1,8 @@
 //! `simplex`'s types as `moderator`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use moderator::ports as moderator_;
-use simplex::ports as simplex_;
+use moderator_ports as moderator_;
+use simplex_ports as simplex_;
 
 pub fn group_event_to_moderator(value: simplex_::GroupEvent) -> moderator_::GroupEvent {
     match value {
