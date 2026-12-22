@@ -12,7 +12,7 @@ use std::sync::Arc;
 use chrono::Local;
 use clap::{Arg, Command};
 use env_logger::Builder;
-use log::{LevelFilter, info};
+use log::{LevelFilter, info, warn};
 
 use glue::{BotDmOut, DirectEvents, GroupEvents, Late, ModeratorOut, PurgeClock, RestoreClock};
 
@@ -31,6 +31,19 @@ fn init_logger() {
         })
         .filter(None, LevelFilter::Info)
         .init();
+}
+
+/// The operator's OpenAI key (US-E25b), from the environment rather than an
+/// argument, so it shows in no process list.
+fn openai_key() -> Option<String> {
+    let key = std::env::var("OPENAI_API_KEY")
+        .ok()
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty());
+    if key.is_none() {
+        warn!("OPENAI_API_KEY is not set: 'Flagged by OpenAI Omni' will never match");
+    }
+    key
 }
 
 #[tokio::main]
@@ -78,7 +91,7 @@ async fn main() -> Result<(), Err> {
         simplex: simplex.clone(),
         storage,
         activity: activity.clone(),
-        ai: Arc::new(ai::new()?),
+        ai: Arc::new(ai::new(openai_key())?),
     }));
     let bot_dm = Arc::new(bot_dm::new(
         BotDmOut {

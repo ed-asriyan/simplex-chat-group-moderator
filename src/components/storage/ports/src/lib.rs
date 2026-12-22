@@ -89,23 +89,6 @@ pub struct ScheduledMemberRestore {
     pub member_id: UserId,
     pub execute_at: DateTime<Utc>,
 }
-/// How hard a condition tries its provider — OpenAI or OpenRouter — before
-/// reading a failure as "no verdict": `max_attempts` calls in all (1 means no
-/// retry), `retry_delay_seconds` apart. Only a failure that can pass — the
-/// provider's trouble, a timeout, rate limiting — is tried again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ApiRetry {
-    pub max_attempts: u32,
-    pub retry_delay_seconds: u32,
-}
-impl Default for ApiRetry {
-    fn default() -> Self {
-        Self {
-            max_attempts: 3,
-            retry_delay_seconds: 1,
-        }
-    }
-}
 /// One of the categories `omni-moderation-latest` scores a text in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenAiCategory {
@@ -400,14 +383,12 @@ pub struct MemberNameContainsWords {
 pub struct MemberNameContainsLinksOutsideList {
     pub domains: Vec<String>,
 }
-/// OpenAI's moderation model, asked with the owner's own `api_key`, trips
+/// OpenAI's moderation model, asked with the bot operator's key, trips
 /// at least one of the owner's per-category `triggers`. Sends the message
 /// text to OpenAI; a message with no text is never sent and never matches.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlaggedByOmniModeration {
-    pub api_key: String,
     pub triggers: OpenAiCategoryTriggers,
-    pub retry: ApiRetry,
 }
 /// A `model` on OpenRouter, asked with the owner's own OpenRouter
 /// `api_key` and given the owner's `instruction`, answers that the message
@@ -421,7 +402,6 @@ pub struct FlaggedByOpenRouterInstruction {
     pub model: String,
     pub instruction: String,
     pub context_messages: u32,
-    pub retry: ApiRetry,
 }
 /// An action, as the owner wrote it.
 #[derive(Clone, Debug, PartialEq, Eq)]

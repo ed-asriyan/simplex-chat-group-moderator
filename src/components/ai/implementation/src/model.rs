@@ -76,26 +76,21 @@ impl OpenAiCategoryRules for OpenAiCategory {
     }
 }
 
-/// Outbound port: what the moderator asks OpenAI, always with the owner's own
-/// key: verdicts from the moderation model.
+/// Outbound port: what the moderator asks OpenAI: verdicts from the
+/// moderation model, always with the bot operator's key, which whoever
+/// implements this holds.
 ///
 /// An `Err` from `classify` means there is no verdict — OpenAI was
-/// unreachable, refused the key, rate limited it, or the request waited too
+/// unreachable, no key is set up, OpenAI refused it, rate limited it, or the request waited too
 /// long — and callers treat it as "no match": a failing provider must not stop
 /// the rest of moderation.
-///
-/// `verify` is asked when an owner saves rules.
 #[async_trait]
 pub trait OpenAi: Send + Sync {
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err>;
-
-    /// Whether a key can call the moderation endpoint.
-    async fn verify(&self, api_key: &str) -> KeyCheck;
 }
 
 /// Outbound port: what the moderator asks OpenRouter, always with the owner's

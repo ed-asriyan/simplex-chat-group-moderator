@@ -100,8 +100,9 @@ test('a link for a group of someone else is refused', async () => {
   await moderated(s, 'spam', ["contains word: 'spam'"]);
 });
 
-// US-C4: an AI condition's key is checked with OpenAI or OpenRouter, which the
-// end-to-end tests do not reach (AGENTS.md, *Workflow*).
+// US-C4: the key of a *Flagged by OpenRouter Instruction* condition is checked
+// with OpenRouter, which the end-to-end tests do not reach (AGENTS.md,
+// *Workflow*).
 
 // US-C5
 test('a link to the editor without its settings is no settings', async () => {

@@ -286,15 +286,13 @@ pub trait Outbound: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Vec<RecentGroupMessage>, Err>;
 
-    // ---- the AI providers, with the owner's own keys [US-E25b, US-E26b, US-C4] ----
+    // ---- the AI providers: OpenAI with the operator's key, OpenRouter with the owner's own [US-E25b, US-E26b, US-C4] ----
 
     async fn classify(
         &self,
-        api_key: String,
         text: String,
         retry: ApiRetry,
     ) -> Result<OpenAiModerationResult, Err>;
-    async fn verify_openai_key(&self, api_key: String) -> KeyCheck;
     #[allow(clippy::too_many_arguments)]
     async fn matches_instruction(
         &self,
@@ -502,30 +500,12 @@ pub struct InstructionContextMessage {
 /// How hard a condition tries its provider — OpenAI or OpenRouter — before
 /// reading a failure as "no verdict": `max_attempts` calls in all (1 means no
 /// retry), `retry_delay_seconds` apart. Only a failure that can pass — the
-/// provider's trouble, a timeout, rate limiting — is tried again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// provider's trouble, a timeout, rate limiting — is tried again. No owner
+/// sets it: every AI condition asks with the same one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ApiRetry {
-    #[serde(default = "default_max_attempts")]
     pub max_attempts: u32,
-    #[serde(default = "default_retry_delay_seconds")]
     pub retry_delay_seconds: u32,
-}
-
-fn default_max_attempts() -> u32 {
-    3
-}
-
-fn default_retry_delay_seconds() -> u32 {
-    1
-}
-
-impl Default for ApiRetry {
-    fn default() -> Self {
-        Self {
-            max_attempts: default_max_attempts(),
-            retry_delay_seconds: default_retry_delay_seconds(),
-        }
-    }
 }
 
 /// One of the categories `omni-moderation-latest` scores a text in.
@@ -962,16 +942,15 @@ pub struct MemberNameContainsLinksOutsideList {
     pub domains: Vec<String>,
 }
 
-/// OpenAI's moderation model, asked with the owner's own `api_key`, trips
-/// at least one of the owner's per-category `triggers`. Sends the message
-/// text to OpenAI; a message with no text is never sent and never matches.
+/// OpenAI's moderation model, asked with the operator's key — the owner
+/// enters none, and the condition carries none — trips at least one of the
+/// owner's per-category `triggers`. Sends the message text to OpenAI; a message
+/// with no text is never sent and never matches, and neither is one when the
+/// operator has set up no key (US-E25c).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FlaggedByOmniModeration {
-    pub api_key: String,
     #[serde(flatten)]
     pub triggers: OpenAiCategoryTriggers,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
 }
 
 /// A `model` on OpenRouter, asked with the owner's own OpenRouter
@@ -987,8 +966,6 @@ pub struct FlaggedByOpenRouterInstruction {
     pub instruction: String,
     #[serde(default)]
     pub context_messages: u32,
-    #[serde(flatten)]
-    pub retry: ApiRetry,
 }
 
 // ---- the actions

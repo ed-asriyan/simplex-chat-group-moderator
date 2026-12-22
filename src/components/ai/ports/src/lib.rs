@@ -1,6 +1,6 @@
-//! `ai`'s ports: the questions the moderator asks OpenAI and OpenRouter
-//! with an owner's own keys, every one of them through one queue that keeps
-//! each key within its provider's rate limit.
+//! `ai`'s ports: the questions the moderator asks OpenAI, with the bot
+//! operator's key, and OpenRouter, with an owner's own, every one of them
+//! through one queue that keeps each key within its provider's rate limit.
 
 use async_trait::async_trait;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,16 +8,13 @@ use std::error::Error;
 
 #[async_trait]
 pub trait Inbound: Send + Sync {
-    /// OpenAI's Moderation API's verdict on `text`, tried as `retry` says.
-    /// [US-E25b]
+    /// OpenAI's Moderation API's verdict on `text`, tried as `retry` says;
+    /// `Err` when the component was made without a key. [US-E25b, US-E25c]
     async fn classify(
         &self,
-        api_key: String,
         text: String,
         retry: ApiRetry,
     ) -> Result<OpenAiModerationResult, Err>;
-    /// Whether the key can ask OpenAI's Moderation API. [US-C4]
-    async fn verify_openai_key(&self, api_key: String) -> KeyCheck;
     /// Whether `model`, asked on OpenRouter, finds that `text`, by
     /// `author_name`, after `context`, is what `instruction` describes.
     /// [US-E26b, US-E26e]
@@ -45,22 +42,6 @@ pub type Err = Box<dyn Error + Send + Sync>;
 pub struct ApiRetry {
     pub max_attempts: u32,
     pub retry_delay_seconds: u32,
-}
-fn default_max_attempts() -> u32 {
-    3
-}
-
-fn default_retry_delay_seconds() -> u32 {
-    1
-}
-
-impl Default for ApiRetry {
-    fn default() -> Self {
-        Self {
-            max_attempts: default_max_attempts(),
-            retry_delay_seconds: default_retry_delay_seconds(),
-        }
-    }
 }
 /// One of the categories `omni-moderation-latest` scores a text in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

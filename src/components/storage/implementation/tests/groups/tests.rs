@@ -51,10 +51,8 @@ async fn assert_round_trips(messenger_group_id: i64, condition: ModerationCondit
 
 use storage::ports::{CategoryTrigger, OpenAiCategoryTriggers};
 
-fn openai_condition(api_key: &str) -> ModerationCondition {
+fn openai_condition() -> ModerationCondition {
     ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-        retry: Default::default(),
-        api_key: api_key.to_string(),
         triggers: OpenAiCategoryTriggers {
             hate: CategoryTrigger::OpenAiDecides,
             violence: CategoryTrigger::MinScorePercent(80),
@@ -71,7 +69,6 @@ fn openai_condition(api_key: &str) -> ModerationCondition {
 
 fn instructed(api_key: &str, model: &str) -> ModerationCondition {
     ModerationCondition::FlaggedByOpenRouterInstruction(FlaggedByOpenRouterInstruction {
-        retry: Default::default(),
         api_key: api_key.to_string(),
         model: model.to_string(),
         instruction: "Block crypto ads.\nAllow \"quotes\" and ünïcode — всё.".to_string(),
@@ -595,7 +592,7 @@ async fn test_round_trips_observer_duration() {
 
 #[tokio::test]
 async fn test_round_trips_openai_moderation_condition() {
-    assert_round_trips(2101, openai_condition("sk-proj-abc")).await;
+    assert_round_trips(2101, openai_condition()).await;
 }
 
 #[tokio::test]
@@ -603,8 +600,6 @@ async fn test_round_trips_openai_moderation_condition_with_every_category_on() {
     assert_round_trips(
         2102,
         ModerationCondition::FlaggedByOmniModeration(FlaggedByOmniModeration {
-            retry: Default::default(),
-            api_key: "sk-proj-abc".to_string(),
             triggers: every_category(CategoryTrigger::OpenAiDecides),
         }),
     )
@@ -612,14 +607,18 @@ async fn test_round_trips_openai_moderation_condition_with_every_category_on() {
 }
 
 #[tokio::test]
-async fn test_round_trips_two_openai_conditions_with_different_keys_in_one_tree() {
+async fn test_round_trips_two_openai_conditions_with_different_categories_in_one_tree() {
     assert_round_trips(
         2103,
         ModerationCondition::Any {
             conditions: vec![
-                openai_condition("sk-one"),
+                openai_condition(),
                 ModerationCondition::Not {
-                    condition: Box::new(openai_condition("sk-two")),
+                    condition: Box::new(ModerationCondition::FlaggedByOmniModeration(
+                        FlaggedByOmniModeration {
+                            triggers: every_category(CategoryTrigger::OpenAiDecides),
+                        },
+                    )),
                 },
             ],
         },
@@ -638,7 +637,7 @@ async fn test_round_trips_openrouter_instruction_beside_omni_moderation_in_one_t
         2202,
         ModerationCondition::All {
             conditions: vec![
-                openai_condition("sk-one"),
+                openai_condition(),
                 ModerationCondition::Not {
                     condition: Box::new(instructed("sk-or-two", "google/gemini-2.5-flash-lite")),
                 },

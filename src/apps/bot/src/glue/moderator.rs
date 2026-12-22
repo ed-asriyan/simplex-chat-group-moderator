@@ -433,18 +433,13 @@ where
 
     async fn classify(
         &self,
-        api_key: String,
         text: String,
         retry: ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         self.ai
-            .classify(api_key, text, moderator_to_ai::api_retry_to_ai(retry))
+            .classify(text, moderator_to_ai::api_retry_to_ai(retry))
             .await
             .map(ai_to_moderator::open_ai_moderation_result_to_moderator)
-    }
-
-    async fn verify_openai_key(&self, api_key: String) -> KeyCheck {
-        ai_to_moderator::key_check_to_moderator(self.ai.verify_openai_key(api_key).await)
     }
 
     #[allow(clippy::too_many_arguments)]
