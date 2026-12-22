@@ -4,18 +4,6 @@
 use moderator_ports as moderator_;
 use storage_ports as storage_;
 
-fn api_retry_to_storage(
-    moderator_::ApiRetry {
-        max_attempts,
-        retry_delay_seconds,
-    }: moderator_::ApiRetry,
-) -> storage_::ApiRetry {
-    storage_::ApiRetry {
-        max_attempts,
-        retry_delay_seconds,
-    }
-}
-
 fn author_hits_character_rate_limit_to_storage(
     moderator_::AuthorHitsCharacterRateLimit {
         character_count,
@@ -184,15 +172,11 @@ fn exceeds_max_words_to_storage(
 
 fn flagged_by_omni_moderation_to_storage(
     moderator_::FlaggedByOmniModeration {
-        api_key,
         triggers,
-        retry,
     }: moderator_::FlaggedByOmniModeration,
 ) -> storage_::FlaggedByOmniModeration {
     storage_::FlaggedByOmniModeration {
-        api_key,
         triggers: open_ai_category_triggers_to_storage(triggers),
-        retry: api_retry_to_storage(retry),
     }
 }
 
@@ -202,7 +186,6 @@ fn flagged_by_open_router_instruction_to_storage(
         model,
         instruction,
         context_messages,
-        retry,
     }: moderator_::FlaggedByOpenRouterInstruction,
 ) -> storage_::FlaggedByOpenRouterInstruction {
     storage_::FlaggedByOpenRouterInstruction {
@@ -210,7 +193,6 @@ fn flagged_by_open_router_instruction_to_storage(
         model,
         instruction,
         context_messages,
-        retry: api_retry_to_storage(retry),
     }
 }
 

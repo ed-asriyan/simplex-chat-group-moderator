@@ -57,7 +57,7 @@ A group's whole configuration — its rules, each with its two switches — trav
 ### moderator
 **Responsible for:**
 - joining and forgetting groups, and their owners;
-- a group's configuration (`GroupConfig`: its rules, each with its switches) and its JSON, validated and saved as one, with the owner's AI keys checked first;
+- a group's configuration (`GroupConfig`: its rules, each with its switches) and its JSON, validated and saved as one, with the owner's OpenRouter keys checked first;
 - checking every member's message, and everyone who joins as a member or an observer, against the group's rules for that trigger that have a switch on, carrying out the matched actions of the rules with *Actions* on, and telling the owner what the matched rules with *Notifications* on did or would have done;
 - restoring members whose timed observer restriction is up;
 - sending a member the owner's own text, when a matched rule says so, in the group's chat with admins (US-F6): the text is the owner's, so it is no wording of the bot's.
@@ -191,17 +191,17 @@ The whole schema the migrations produce is `src/components/storage/implementatio
 **Stateful:** Yes. Memory only: the counters are `sliding_window_counter.rs`, a per-key counter with TTL eviction that honours whatever time it is handed; the history caps retention at 24 hours and 50 messages per group. Nothing survives a restart, and nothing needs to: a rate limit starts again from zero, and a history that cannot be read is no verdict, never a verdict without context.
 
 ### ai
-**Responsible for:** OpenAI's Moderation endpoint for `FlaggedByOmniModeration` and OpenRouter's chat completions for `FlaggedByOpenRouterInstruction` — verdicts on messages and key checks, each with the owner's own key (`classify`, `verify_openai_key`, `matches_instruction`, `verify_openrouter_model`).
+**Responsible for:** OpenAI's Moderation endpoint for `FlaggedByOmniModeration` and OpenRouter's chat completions for `FlaggedByOpenRouterInstruction` — verdicts on messages, OpenAI's with the bot operator's key (`classify`) and OpenRouter's with the owner's own (`matches_instruction`), and the checks of an owner's OpenRouter key (`verify_openrouter_model`).
 
 **Not responsible for:** which messages are judged, or what a verdict leads to.
 
-**Inbound:** `classify`, `verify_openai_key`, `matches_instruction`, `verify_openrouter_model`.
+**Inbound:** `classify`, `matches_instruction`, `verify_openrouter_model`.
 
 **Outbound:** none.
 
-**Stateful:** Yes. The one queue every request goes through, in memory.
+**Stateful:** Yes. The one queue every request goes through, in memory. The operator's OpenAI key is handed to `new` by the app, which reads it from `OPENAI_API_KEY`; without one `classify` gives no verdict, so the condition does not match.
 
-`ai_gateway.rs` is the one queue every request goes through, whichever provider. A message call is tried up to the condition's own `max_attempts` times, `retry_delay_seconds` apart (the clients themselves make one try), each try paced like any other request: a token bucket per key — a provider's limits are the key's, not the endpoint's —, a cap on what one key may have waiting, a cap on requests in flight, a rest after 429 and a local refusal after 401/403 or no money; key checks jump the queue. The clients' errors are read as one gateway-level `Failure`; a text OpenRouter's moderation flagged (403 with `reasons`) is no verdict but never held against the key. A job that cannot be taken fails at once rather than blocking, and a provider failure reads as "no match". The earlier messages `FlaggedByOpenRouterInstruction` sends as context reach it with their authors' display names; the gateway turns them into the client's `PriorMessage`s, an attachment into a bracketed word before its caption. Its tests start it over scripted clients.
+`ai_gateway.rs` is the one queue every request goes through, whichever provider. A message call is tried as its `ApiRetry` says (the conditions pass `ApiRetry::STANDARD`, 3 calls 5 seconds apart; the clients themselves make one try), each try paced like any other request: a token bucket per key — a provider's limits are the key's, not the endpoint's —, a cap on what one key may have waiting, a cap on requests in flight, a rest after 429 and a local refusal after 401/403 or no money; key checks jump the queue. The clients' errors are read as one gateway-level `Failure`; a text OpenRouter's moderation flagged (403 with `reasons`) is no verdict but never held against the key. A job that cannot be taken fails at once rather than blocking, and a provider failure reads as "no match". The earlier messages `FlaggedByOpenRouterInstruction` sends as context reach it with their authors' display names; the gateway turns them into the client's `PriorMessage`s, an attachment into a bracketed word before its caption. Its tests start it over scripted clients.
 
 `openai.rs` is the client for OpenAI (`OpenAiApi`, over HTTP `HttpOpenAiApi`): the Moderation endpoint, its URL, the POST with its retries of transient failures and the error mapping, all in OpenAI's own words (category names like `hate/threatening`, statuses, `insufficient_quota`). `openrouter.rs` is the same for OpenRouter (`OpenRouterApi` / `HttpOpenRouterApi`): the chat completions call with a strict JSON schema — with earlier messages, the user message becomes one JSON object (`earlier_messages` beside the judged `message`) and the instruction gains a note saying so, so no member can write a line that passes for another's message —, routed only to providers that honour it (`require_parameters`) and do not train on the text (`data_collection: deny`), and OpenRouter's errors (402 for credits, 403 for a key or for a flagged text).
 

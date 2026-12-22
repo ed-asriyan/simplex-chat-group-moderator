@@ -32,3 +32,6 @@ jobs:
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
       SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
       SSH_HOST: ${{ secrets.SSH_HOST }}
+      # Written as the .env beside docker-compose.yml, which hands it to the bot.
+      ENV_FILE: |
+        OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}

@@ -427,17 +427,12 @@ impl<O: Outbound> GroupMessageHistoryRepository for Out<O> {
 impl<O: Outbound> OpenAi for Out<O> {
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
         self.0
-            .classify(api_key.to_string(), text.to_string(), *retry)
+            .classify(text.to_string(), *retry)
             .await
-    }
-
-    async fn verify(&self, api_key: &str) -> KeyCheck {
-        self.0.verify_openai_key(api_key.to_string()).await
     }
 }
 

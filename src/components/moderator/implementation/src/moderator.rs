@@ -48,7 +48,6 @@ impl Moderator {
                 out.clone(),
                 out.clone(),
                 out.clone(),
-                out.clone(),
             ),
             restores: MemberRestoreApplication::new(out.clone(), out),
         }

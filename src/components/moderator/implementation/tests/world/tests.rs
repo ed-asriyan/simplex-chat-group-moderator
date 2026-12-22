@@ -358,26 +358,20 @@ pub trait GroupMessageHistoryRepository: Send + Sync {
     ) -> Result<Vec<RecentGroupMessage>, Err>;
 }
 
-/// Outbound port: what the moderator asks OpenAI, always with the owner's own
-/// key: verdicts from the moderation model.
+/// Outbound port: what the moderator asks OpenAI: verdicts from the
+/// moderation model.
 ///
 /// An `Err` from `classify` means there is no verdict — OpenAI was
-/// unreachable, refused the key, rate limited it, or the request waited too
+/// unreachable, no key is set up, OpenAI refused it, rate limited it, or the request waited too
 /// long — and callers treat it as "no match": a failing provider must not stop
 /// the rest of moderation.
-///
-/// `verify` is asked when an owner saves rules.
 #[async_trait]
 pub trait OpenAi: Send + Sync {
     async fn classify(
         &self,
-        api_key: &str,
         text: &str,
         retry: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err>;
-
-    /// Whether a key can call the moderation endpoint.
-    async fn verify(&self, api_key: &str) -> KeyCheck;
 }
 
 /// Outbound port: what the moderator asks OpenRouter, always with the owner's
@@ -799,15 +793,10 @@ impl Outbound for Parts {
 
     async fn classify(
         &self,
-        api_key: String,
         text: String,
         retry: ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
-        self.openai.classify(&api_key, &text, &retry).await
-    }
-
-    async fn verify_openai_key(&self, api_key: String) -> KeyCheck {
-        self.openai.verify(&api_key).await
+        self.openai.classify(&text, &retry).await
     }
 
     async fn matches_instruction(
@@ -969,13 +958,11 @@ impl GroupAdministrationApplication {
     pub fn new(
         repository: Arc<dyn ModerationRepository>,
         group_moderator: Arc<dyn GroupModerator>,
-        openai: Arc<dyn OpenAi>,
         openrouter: Arc<dyn OpenRouter>,
     ) -> Self {
         Self(Box::new(moderator::new(Parts {
             repository,
             group_moderator,
-            openai,
             openrouter,
             ..idle()
         })))
@@ -1070,13 +1057,8 @@ impl OpenAi for NoAi {
     async fn classify(
         &self,
         _: &str,
-        _: &str,
         _: &ApiRetry,
     ) -> Result<OpenAiModerationResult, Err> {
-        panic!("OpenAI was asked in a test that gives it no answer")
-    }
-
-    async fn verify(&self, _: &str) -> KeyCheck {
         panic!("OpenAI was asked in a test that gives it no answer")
     }
 }

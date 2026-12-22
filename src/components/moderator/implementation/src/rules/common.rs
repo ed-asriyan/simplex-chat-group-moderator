@@ -5,7 +5,6 @@
 //! one belongs to that condition or action instead.
 
 pub mod api_key;
-pub mod api_retry;
 pub mod checks;
 pub mod domains;
 pub mod invisible;
