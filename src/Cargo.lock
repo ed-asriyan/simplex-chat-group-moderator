@@ -208,12 +208,6 @@ dependencies = [
 
 [[package]]
 name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
-
-[[package]]
-name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
@@ -914,7 +908,7 @@ version = "0.1.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "futures-channel",
  "futures-util",
@@ -1556,7 +1550,7 @@ version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029"
 dependencies = [
- "base64 0.23.1",
+ "base64",
  "bytes",
  "encoding_rs",
  "futures-core",
@@ -1913,9 +1907,8 @@ dependencies = [
 
 [[package]]
 name = "simploxide-api-types"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7142ce4ae6befde2ddc22527f9641ded5456c43fede8bfb2741c3fa67fe9cda7"
+version = "0.13.0"
+source = "git+https://github.com/a1akris/simploxide?rev=944a488a7b38bb172598ec36dc986cb625e544a3#944a488a7b38bb172598ec36dc986cb625e544a3"
 dependencies = [
  "bon",
  "serde",
@@ -1925,11 +1918,10 @@ dependencies = [
 
 [[package]]
 name = "simploxide-client"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1dd97736f10d1a8943ceac5e62ffbca69d6711f848bb77a96e8b9aec38ece766"
+version = "0.15.0"
+source = "git+https://github.com/a1akris/simploxide?rev=944a488a7b38bb172598ec36dc986cb625e544a3#944a488a7b38bb172598ec36dc986cb625e544a3"
 dependencies = [
- "base64 0.22.1",
+ "base64",
  "futures",
  "log",
  "serde",
@@ -1943,21 +1935,20 @@ dependencies = [
 
 [[package]]
 name = "simploxide-core"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91b7c26e1b31e406b642bf33fc4c35bc5f55180fad312590c18e950a0b996220"
+version = "0.9.0"
+source = "git+https://github.com/a1akris/simploxide?rev=944a488a7b38bb172598ec36dc986cb625e544a3#944a488a7b38bb172598ec36dc986cb625e544a3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "simploxide-ws-core"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23d9e7beee76111f20712671e475d712d79dbb642f691b8807eb1f6995ccbeff"
+version = "0.6.0"
+source = "git+https://github.com/a1akris/simploxide?rev=944a488a7b38bb172598ec36dc986cb625e544a3#944a488a7b38bb172598ec36dc986cb625e544a3"
 dependencies = [
  "futures",
  "log",
+ "rustc-hash",
  "serde",
  "serde_json",
  "simploxide-core",
