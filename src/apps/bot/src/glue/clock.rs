@@ -11,7 +11,7 @@ pub struct RestoreClock<D> {
     pub moderator: Arc<D>,
 }
 
-impl<D: moderator::ports::Inbound> RestoreClock<D> {
+impl<D: moderator_ports::Inbound> RestoreClock<D> {
     pub async fn tick(&self, now: DateTime<Utc>) {
         if let Err(e) = self.moderator.run_due_restores(now).await {
             log::error!("restoring members: {e}");
@@ -24,7 +24,7 @@ pub struct PurgeClock<A> {
     pub activity: Arc<A>,
 }
 
-impl<A: activity::ports::Inbound> PurgeClock<A> {
+impl<A: activity_ports::Inbound> PurgeClock<A> {
     pub async fn tick(&self, now: DateTime<Utc>) {
         if let Err(e) = self.activity.purge_expired(now).await {
             log::error!("dropping expired activity: {e}");

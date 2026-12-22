@@ -1,0 +1,15 @@
+[package]
+name = "bot_dm"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bot_dm_ports = { path = "../ports" }
+async-trait.workspace = true
+lz-str.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

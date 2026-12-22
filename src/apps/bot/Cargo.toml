@@ -4,12 +4,18 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-activity = { path = "../../components/activity" }
-ai = { path = "../../components/ai" }
-bot_dm = { path = "../../components/bot_dm" }
-moderator = { path = "../../components/moderator" }
-simplex = { path = "../../components/simplex" }
-storage = { path = "../../components/storage" }
+activity_ports = { path = "../../components/activity/ports" }
+ai_ports = { path = "../../components/ai/ports" }
+bot_dm_ports = { path = "../../components/bot_dm/ports" }
+moderator_ports = { path = "../../components/moderator/ports" }
+simplex_ports = { path = "../../components/simplex/ports" }
+storage_ports = { path = "../../components/storage/ports" }
+activity = { path = "../../components/activity/implementation" }
+ai = { path = "../../components/ai/implementation" }
+bot_dm = { path = "../../components/bot_dm/implementation" }
+moderator = { path = "../../components/moderator/implementation" }
+simplex = { path = "../../components/simplex/implementation" }
+storage = { path = "../../components/storage/implementation" }
 async-trait.workspace = true
 chrono.workspace = true
 clap.workspace = true

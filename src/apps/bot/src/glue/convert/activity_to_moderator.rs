@@ -1,8 +1,8 @@
 //! `activity`'s types as `moderator`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use activity::ports as activity_;
-use moderator::ports as moderator_;
+use activity_ports as activity_;
+use moderator_ports as moderator_;
 
 fn message_attachment_to_moderator(
     value: activity_::MessageAttachment,

@@ -1,8 +1,8 @@
 //! `simplex`'s types as `bot_dm`'s: every field and variant moved to
 //! the same-named one, so a field the two copies do not share fails to build.
 
-use bot_dm::ports as bot_dm_;
-use simplex::ports as simplex_;
+use bot_dm_ports as bot_dm_;
+use simplex_ports as simplex_;
 
 pub fn direct_event_to_bot_dm(value: simplex_::DirectEvent) -> bot_dm_::Event {
     match value {

@@ -1,15 +1,25 @@
 //! The rules of the method's *Components and glue* that the compiler does not
-//! keep, checked on the source of every component and app in Rust in `src/`:
+//! keep, checked on the source in Rust of `src/`: the components
+//! (`components/<name>`), each its ports (`ports`) and its implementation
+//! (`implementation`), and the apps (`apps/<app>`), each its composition root
+//! and its glue (`src/glue`):
 //!
-//! - a component depends on no other component, and shows the outside only
-//!   its ports (`pub mod ports`) and how to make an instance of it (`pub fn
-//!   new`);
-//! - its ports are two flat lists of functions, `Inbound` and `Outbound`;
+//! - a component is its ports and its implementation, each a crate, and
+//!   nothing else, but for the components without ports this check names;
+//! - the ports depend on nothing of the workspace, and are two flat lists of
+//!   functions, `Inbound` and `Outbound`, and the value types they exchange:
+//!   no function, no `impl`, no module;
+//! - an implementation depends on its own ports and nothing else of the
+//!   workspace, shows the outside only its ports (`pub use <name>_ports as
+//!   ports`) and how to make an instance of it (`pub fn new`), and `new` only
+//!   hands what it is given to the implementation, by one call;
 //! - it is tested from outside: its `tests/` reach it only through what it
 //!   shows (the compiler keeps that), and call every function of its
 //!   `Inbound`;
 //! - `moderator` and `bot_dm` are pure: they use only crates of pure
 //!   computation, do no I/O and read no clock — the time is handed in;
+//! - an app depends on the components only, and its glue names their ports
+//!   only, never an implementation;
 //! - the glue decides nothing: a method of an outbound port is one call of one
 //!   provider's function, a converter only moves fields and variants to the
 //!   same-named ones, and a driver is a loop over one call, each item passed
@@ -31,17 +41,130 @@ fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The components that are crates. The web editor is a component without
-/// ports, not written in Rust, and the end-to-end tests are its tests.
-fn components() -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(workspace().join("components"))
+/// The names of the directories of `dir`.
+fn directories(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|dir| dir.join("Cargo.toml").exists())
-        .map(|dir| dir.file_name().unwrap().to_str().unwrap().to_string())
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().into_string().unwrap())
         .collect();
     names.sort();
     names
+}
+
+/// The components without ports, and why. Not written in Rust, they are
+/// checked by the check of their own language.
+const WITHOUT_PORTS: &[(&str, &str)] = &[(
+    "webeditor",
+    "the web editor: static files the browser loads, which the bot reaches only by the link it sends; the end-to-end tests are its tests",
+)];
+
+/// The components with ports: every directory of `components/` but those
+/// without.
+fn components() -> Vec<String> {
+    directories(&workspace().join("components"))
+        .into_iter()
+        .filter(|name| !WITHOUT_PORTS.iter().any(|(c, _)| c == name))
+        .collect()
+}
+
+fn apps() -> Vec<String> {
+    directories(&workspace().join("apps"))
+}
+
+/// A component's ports.
+fn ports_dir(component: &str) -> PathBuf {
+    workspace().join("components").join(component).join("ports")
+}
+
+/// A component's implementation.
+fn implementation(component: &str) -> PathBuf {
+    workspace()
+        .join("components")
+        .join(component)
+        .join("implementation")
+}
+
+/// The source of a component's ports.
+fn ports_of(component: &str) -> PathBuf {
+    ports_dir(component).join("src/lib.rs")
+}
+
+/// The crates of the workspace that the crate at `dir` depends on, by their
+/// paths, relative to `src/`.
+fn workspace_dependencies(dir: &Path) -> Vec<String> {
+    let manifest = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+    let src = workspace().canonicalize().unwrap();
+    manifest
+        .lines()
+        .filter_map(|line| {
+            let path = line.split("path = \"").nth(1)?;
+            let path = path.split('"').next()?;
+            let full = dir.join(path).canonicalize().unwrap();
+            Some(full.strip_prefix(&src).unwrap().display().to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn a_component_is_its_ports_and_its_implementation() {
+    for component in components() {
+        let mut entries: Vec<String> =
+            fs::read_dir(workspace().join("components").join(&component))
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+        entries.sort();
+        assert_eq!(
+            entries,
+            ["implementation", "ports"],
+            "components/{component} is its `ports` and its `implementation`, and nothing else"
+        );
+    }
+}
+
+#[test]
+fn a_component_without_ports_is_one() {
+    for (component, _) in WITHOUT_PORTS {
+        let dir = workspace().join("components").join(component);
+        assert!(
+            dir.is_dir(),
+            "components/{component}: named without ports, and not there"
+        );
+        assert!(
+            !dir.join("ports").exists() && !dir.join("Cargo.toml").exists(),
+            "components/{component}: named without ports, and has them, or is a crate"
+        );
+    }
+}
+
+#[test]
+fn the_ports_depend_on_nothing_of_the_workspace() {
+    for component in components() {
+        let dir = ports_dir(&component);
+        assert_eq!(
+            workspace_dependencies(&dir),
+            Vec::<String>::new(),
+            "components/{component}/ports depends on a crate of the workspace"
+        );
+        for entry in fs::read_dir(&dir).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            assert!(
+                ["Cargo.toml", "src"].contains(&name.as_str()),
+                "components/{component}/ports/{name}: the ports are `Cargo.toml` and `src/lib.rs`"
+            );
+        }
+        let sources: Vec<String> = fs::read_dir(dir.join("src"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(
+            sources,
+            ["lib.rs"],
+            "components/{component}/ports/src: the ports are one file"
+        );
+    }
 }
 
 fn parse(path: &Path) -> syn::File {
@@ -54,44 +177,138 @@ fn is_pub(vis: &Visibility) -> bool {
 }
 
 #[test]
-fn a_component_depends_on_no_other_component() {
+fn an_implementation_depends_on_its_own_ports_only() {
     for component in components() {
-        let manifest = fs::read_to_string(
-            workspace()
-                .join("components")
-                .join(&component)
-                .join("Cargo.toml"),
-        )
-        .unwrap();
-        for line in manifest.lines() {
+        assert_eq!(
+            workspace_dependencies(&implementation(&component)),
+            [format!("components/{component}/ports")],
+            "components/{component}/implementation depends on a crate of the workspace other than its ports"
+        );
+    }
+}
+
+#[test]
+fn an_app_depends_on_the_components_only() {
+    for app in apps() {
+        for dependency in workspace_dependencies(&workspace().join("apps").join(&app)) {
             assert!(
-                !line.contains("path ="),
-                "components/{component}/Cargo.toml depends on another crate of the workspace: {line}"
+                dependency.starts_with("components/"),
+                "apps/{app} depends on `{dependency}`: an app makes the components"
             );
         }
+    }
+}
+
+/// The paths a file names, as their first segment.
+#[derive(Default)]
+struct Roots(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for Roots {
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        if let Some(first) = path.segments.first() {
+            self.0.insert(first.ident.to_string());
+        }
+        syn::visit::visit_path(self, path);
+    }
+
+    fn visit_use_tree(&mut self, tree: &'ast syn::UseTree) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                self.0.insert(p.ident.to_string());
+            }
+            syn::UseTree::Name(n) => {
+                self.0.insert(n.ident.to_string());
+            }
+            syn::UseTree::Rename(r) => {
+                self.0.insert(r.ident.to_string());
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| self.visit_use_tree(t)),
+            syn::UseTree::Glob(_) => {}
+        }
+    }
+}
+
+#[test]
+fn the_glue_names_the_ports_only() {
+    let components = components();
+    let mut problems = Vec::new();
+    for file in glue_files().into_iter().chain(glue_helpers()) {
+        let source = parse(&file);
+        let mut roots = Roots::default();
+        roots.visit_file(&source);
+        // The glue's own modules, named after the component whose outbound
+        // port they are (`mod moderator;`), are not that component.
+        for item in &source.items {
+            if let Item::Mod(m) = item {
+                roots.0.remove(&m.ident.to_string());
+            }
+        }
+        for component in &components {
+            if roots.0.contains(component) {
+                problems.push(format!(
+                    "{}: names `{component}`, not its ports",
+                    file.strip_prefix(workspace()).unwrap().display()
+                ));
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "the glue reaches an implementation:\n{}",
+        problems.join("\n")
+    );
+}
+
+/// `f(a, b)` or `T::f(a, b)`, awaited or not, maybe with `?`: one call that
+/// takes the bindings it is given, as they are; or a unit value, `T`.
+fn hands_off(expr: &Expr) -> bool {
+    let call = match expr {
+        Expr::Try(t) => &*t.expr,
+        other => other,
+    };
+    let call = match call {
+        Expr::Await(a) => &*a.base,
+        other => other,
+    };
+    match call {
+        Expr::Call(c) => {
+            matches!(&*c.func, Expr::Path(_)) && c.args.iter().all(|a| ident(a).is_some())
+        }
+        Expr::Path(_) => true,
+        _ => false,
     }
 }
 
 #[test]
 fn a_component_shows_only_its_ports_and_new() {
     for component in components() {
-        let lib = parse(
-            &workspace()
-                .join("components")
-                .join(&component)
-                .join("src/lib.rs"),
-        );
+        let lib = parse(&implementation(&component).join("src/lib.rs"));
         let mut has_new = false;
+        let mut shows_ports = false;
+        let ports = format!("{component}_ports as ports");
         for item in &lib.items {
             match item {
-                Item::Mod(m) if is_pub(&m.vis) => assert_eq!(
-                    m.ident, "ports",
-                    "components/{component}: a public module other than `ports`"
-                ),
+                Item::Mod(m) => assert!(!is_pub(&m.vis), "components/{component}: a public module"),
+                Item::Use(u) if is_pub(&u.vis) => {
+                    let shown = quote_tree(&u.tree);
+                    assert_eq!(
+                        shown, ports,
+                        "components/{component}: it shows `{shown}`, not its ports"
+                    );
+                    shows_ports = true;
+                }
                 Item::Fn(f) if is_pub(&f.vis) => {
                     assert_eq!(
                         f.sig.ident, "new",
                         "components/{component}: a public function other than `new`"
+                    );
+                    let one_call = match &f.block.stmts[..] {
+                        [Stmt::Expr(body, None)] => hands_off(body),
+                        _ => false,
+                    };
+                    assert!(
+                        one_call,
+                        "components/{component}: `new` does more than hand what it is given to the implementation, by one call"
                     );
                     has_new = true;
                 }
@@ -109,23 +326,40 @@ fn a_component_shows_only_its_ports_and_new() {
                 Item::Static(s) => {
                     assert!(!is_pub(&s.vis), "components/{component}: a public static")
                 }
-                Item::Use(u) => assert!(!is_pub(&u.vis), "components/{component}: a re-export"),
                 _ => {}
             }
         }
         assert!(has_new, "components/{component}: no `pub fn new`");
+        assert!(shows_ports, "components/{component}: no `pub use {ports}`");
     }
 }
+
+/// `a_ports as ports`, `a::b`: a `use` tree as it is written.
+fn quote_tree(tree: &syn::UseTree) -> String {
+    match tree {
+        syn::UseTree::Path(p) => format!("{}::{}", p.ident, quote_tree(&p.tree)),
+        syn::UseTree::Name(n) => n.ident.to_string(),
+        syn::UseTree::Rename(r) => format!("{} as {}", r.ident, r.rename),
+        syn::UseTree::Glob(_) => "*".into(),
+        syn::UseTree::Group(g) => format!(
+            "{{{}}}",
+            g.items
+                .iter()
+                .map(quote_tree)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+/// The traits whose `impl` the ports may hold: what reading and writing a
+/// value needs.
+const SERIALIZATION_TRAITS: &[&str] = &["Default", "From", "TryFrom", "Serialize", "Deserialize"];
 
 #[test]
 fn a_components_ports_are_two_flat_lists_of_functions() {
     for component in components() {
-        let ports = parse(
-            &workspace()
-                .join("components")
-                .join(&component)
-                .join("src/ports.rs"),
-        );
+        let ports = parse(&ports_of(&component));
         let mut traits = BTreeSet::new();
         for item in &ports.items {
             match item {
@@ -133,7 +367,7 @@ fn a_components_ports_are_two_flat_lists_of_functions() {
                     let name = t.ident.to_string();
                     assert!(
                         name == "Inbound" || name == "Outbound",
-                        "components/{component}/src/ports.rs: a trait `{name}`: a port is `Inbound` or `Outbound`"
+                        "components/{component}/ports: a trait `{name}`: a port is `Inbound` or `Outbound`"
                     );
                     for item in &t.items {
                         assert!(
@@ -144,9 +378,29 @@ fn a_components_ports_are_two_flat_lists_of_functions() {
                     traits.insert(name);
                 }
                 Item::Mod(m) => panic!(
-                    "components/{component}/src/ports.rs: a module `{}` in the ports",
+                    "components/{component}/ports: a module `{}` in the ports",
                     m.ident
                 ),
+                // What a value's serialized form needs: a default value, a
+                // conversion it is read through. A function of the ports'
+                // own, which nothing outside them can call.
+                Item::Fn(f) if is_pub(&f.vis) => panic!(
+                    "components/{component}/ports: a public function `{}` in the ports",
+                    f.sig.ident
+                ),
+                Item::Impl(i) => {
+                    let serialized = i.trait_.as_ref().is_some_and(|(_, path, _)| {
+                        SERIALIZATION_TRAITS.contains(&last_segment(path).as_str())
+                    });
+                    assert!(
+                        serialized,
+                        "components/{component}/ports: an `impl` in the ports other than what a value's serialized form needs"
+                    );
+                }
+                Item::Macro(_) => panic!("components/{component}/ports: a macro in the ports"),
+                Item::Use(u) if is_pub(&u.vis) => {
+                    panic!("components/{component}/ports: a re-export in the ports")
+                }
                 _ => {}
             }
         }
@@ -210,11 +464,13 @@ fn dependencies(manifest: &str) -> Vec<String> {
 fn a_pure_component_does_no_io_and_reads_no_clock() {
     let mut violations = Vec::new();
     for component in PURE {
-        let dir = workspace().join("components").join(component);
+        let dir = implementation(component);
         let manifest = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
         for name in dependencies(&manifest) {
-            if !PURE_CRATES.contains(&name.as_str()) {
-                violations.push(format!("components/{component}: depends on `{name}`"));
+            if !PURE_CRATES.contains(&name.as_str()) && name != format!("{component}_ports") {
+                violations.push(format!(
+                    "components/{component}/implementation: depends on `{name}`"
+                ));
             }
         }
         for path in rust_files(&dir.join("src")) {
@@ -261,12 +517,7 @@ const TESTED_END_TO_END_ONLY: &[(&str, &str)] = &[
 
 /// The names of the functions of `trait_name` in the component's ports.
 fn port_functions(component: &str, trait_name: &str) -> BTreeSet<String> {
-    let ports = parse(
-        &workspace()
-            .join("components")
-            .join(component)
-            .join("src/ports.rs"),
-    );
+    let ports = parse(&ports_of(component));
     ports
         .items
         .iter()
@@ -308,10 +559,7 @@ fn a_component_is_tested_through_its_inbound_port() {
         if TESTED_END_TO_END_ONLY.iter().any(|(c, _)| *c == component) {
             continue;
         }
-        let tests = workspace()
-            .join("components")
-            .join(&component)
-            .join("tests");
+        let tests = implementation(&component).join("tests");
         assert!(
             tests.is_dir(),
             "components/{component}: no `tests/`, where it is tested through its `Inbound`"
@@ -345,15 +593,41 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn glue_files() -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = fs::read_dir(workspace().join("apps"))
-        .unwrap()
-        .map(|app| app.unwrap().path().join("src/glue"))
-        .filter(|glue| glue.is_dir())
-        .flat_map(|glue| rust_files(&glue))
-        .collect();
+/// The glue's own helpers, which are no port's: `late.rs`.
+const GLUE_HELPERS: &[&str] = &["late.rs"];
+
+/// Every app's glue: `src/glue.rs` and what is under `src/glue/`.
+fn glue_sources() -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for app in apps() {
+        let src = workspace().join("apps").join(app).join("src");
+        if src.join("glue.rs").exists() {
+            files.push(src.join("glue.rs"));
+        }
+        if src.join("glue").is_dir() {
+            files.extend(rust_files(&src.join("glue")));
+        }
+    }
     files.sort();
     files
+}
+
+fn is_helper(file: &Path) -> bool {
+    GLUE_HELPERS.contains(&file.file_name().unwrap().to_str().unwrap())
+}
+
+fn glue_files() -> Vec<PathBuf> {
+    glue_sources()
+        .into_iter()
+        .filter(|f| !is_helper(f))
+        .collect()
+}
+
+fn glue_helpers() -> Vec<PathBuf> {
+    glue_sources()
+        .into_iter()
+        .filter(|f| is_helper(f))
+        .collect()
 }
 
 /// `a`: a single-segment path, a binding.
@@ -633,11 +907,11 @@ fn converter(f: &syn::ItemFn) -> Result<(), String> {
     }
 }
 
-/// The component a `<component>::ports::<Port>` path names, and the port.
+/// The component a `<component>_ports::<Port>` path names, and the port.
 fn port(path: &syn::Path) -> Option<(String, String)> {
     let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
     match &segments[..] {
-        [component, ports, port] if ports == "ports" => Some((component.clone(), port.clone())),
+        [ports, port] => Some((ports.strip_suffix("_ports")?.to_string(), port.clone())),
         _ => None,
     }
 }

@@ -6,9 +6,18 @@ version = 4
 name = "activity"
 version = "0.1.0"
 dependencies = [
+ "activity_ports",
  "async-trait",
  "chrono",
  "tokio",
+]
+
+[[package]]
+name = "activity_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
 ]
 
 [[package]]
@@ -24,12 +33,20 @@ dependencies = [
 name = "ai"
 version = "0.1.0"
 dependencies = [
+ "ai_ports",
  "async-trait",
  "log",
  "reqwest",
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "ai_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
 ]
 
 [[package]]
@@ -246,16 +263,22 @@ name = "bot"
 version = "0.1.0"
 dependencies = [
  "activity",
+ "activity_ports",
  "ai",
+ "ai_ports",
  "async-trait",
  "bot_dm",
+ "bot_dm_ports",
  "chrono",
  "clap",
  "env_logger",
  "log",
  "moderator",
+ "moderator_ports",
  "simplex",
+ "simplex_ports",
  "storage",
+ "storage_ports",
  "tokio",
 ]
 
@@ -264,8 +287,16 @@ name = "bot_dm"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bot_dm_ports",
  "lz-str",
  "tokio",
+]
+
+[[package]]
+name = "bot_dm_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
 ]
 
 [[package]]
@@ -1267,10 +1298,20 @@ dependencies = [
  "futures",
  "icu_normalizer",
  "icu_properties",
+ "moderator_ports",
  "regex",
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "moderator_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "serde",
 ]
 
 [[package]]
@@ -1857,8 +1898,17 @@ dependencies = [
  "futures",
  "log",
  "serde_json",
+ "simplex_ports",
  "simploxide-client",
  "tokio",
+]
+
+[[package]]
+name = "simplex_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
 ]
 
 [[package]]
@@ -1965,7 +2015,16 @@ dependencies = [
  "log",
  "rand",
  "rusqlite",
+ "storage_ports",
  "tokio",
+]
+
+[[package]]
+name = "storage_ports"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
 ]
 
 [[package]]
