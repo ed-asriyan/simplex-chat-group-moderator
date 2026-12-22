@@ -29,7 +29,9 @@ reqwest = "0.13"
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-simploxide-client = { version = "0.14.0", features = ["bon"] }
+# A commit, as no published version supports the CLI in the Dockerfile: the client
+# refuses to connect to a CLI out of the range it supports.
+simploxide-client = { git = "https://github.com/a1akris/simploxide", rev = "944a488a7b38bb172598ec36dc986cb625e544a3", features = ["bon"] }
 tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "signal", "time"] }
 
 [workspace.lints.clippy.unwrap_used]

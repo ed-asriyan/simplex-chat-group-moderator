@@ -6,7 +6,7 @@ use async_stream::stream;
 use chrono::{DateTime, Utc};
 use futures::TryStreamExt as _;
 use futures::stream::Stream;
-use simploxide_client::commands::ApiRemoveMembers;
+use simploxide_client::commands::{ApiCreateMyAddress, ApiRemoveMembers};
 use simploxide_client::events::Event;
 use simploxide_client::prelude::ApiSendMessages;
 use simploxide_client::types::GroupChatScopeInfo::{self, MemberSupport};
@@ -118,7 +118,9 @@ impl SimplexDriver {
         let address = self.get_bot_address().await;
         if address.is_err() {
             let user = self.client.show_active_user().await?.user.clone();
-            self.client.api_create_my_address(user.user_id).await?;
+            self.client
+                .api_create_my_address(ApiCreateMyAddress::new(user.user_id))
+                .await?;
             self.get_bot_address().await
         } else {
             address
