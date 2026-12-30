@@ -5,4 +5,4 @@ edition = "2024"
 publish = false
 
 [dev-dependencies]
-syn = { version = "2", features = ["full", "visit"] }
+syn = { version = "3", features = ["full", "visit"] }
