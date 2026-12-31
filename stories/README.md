@@ -152,7 +152,7 @@ What the bot checks in a moderated group, and what it tells the owner of what it
   If it's a false positive, please [file an issue](https://github.com/ed-asriyan/simplex-chat-group-moderator/issues/new?template=moderation-rule-bug.yml).
   ```
 
-  The actions are named in the order they were carried out — the private message to the member first, then the observer, then the message, then the kick (`messaged the member privately`, `set the member as observer`, `… for 1 minute`, `… for 60 minutes`, `moderated the message`, `kicked the member`, `kicked the member and deleted all their messages`, `kicked the member and blocked them from rejoining for 1 hour`, `… for 24 hours`, `… forever`, `kicked the member, deleted all their messages and blocked them from rejoining for 24 hours`, `… forever`) — the last joined by `and`. Each matched rule gives one reason line, in the order of the rules: its name in bold, then what matched; a rule without a name gives what matched alone (`- spam.example`). A rule that is not checked because the rules before it already cover its actions (US-D1) gives none, except as US-E20 says. The notification names the actions of the matched rules with *Notifications* on, merged, and gives their reason lines alone: a rule with *Notifications* off that matched the same message still has its actions carried out, but it is not named. The member is the message's author, by their display name. The message is quoted with its line breaks, cut after 300 characters with `...`, and a message without text shows as `_(no text)_`. `messaged the member privately` is named whether the message reached the member or not (US-F6).
+  The actions are named in the order they were carried out — the private message to the member first, then the observer, then the message, then the kick (`messaged the member privately`, `set the member as observer`, `… for 1 minute`, `… for 60 minutes`, `moderated the message`, `kicked the member`, `kicked the member and deleted all their messages`, `kicked the member and blocked them from rejoining for 1 hour`, `… for 24 hours`, `kicked the member, deleted all their messages and blocked them from rejoining for 24 hours`, with `forever` in the place of `for 24 hours` for a block forever) — the last joined by `and`. Each matched rule gives one reason line, in the order of the rules: its name in bold, then what matched; a rule without a name gives what matched alone (`- spam.example`). A rule that is not checked because the rules before it already cover its actions (US-D1) gives none, except as US-E20 says. The notification names the actions of the matched rules with *Notifications* on, merged, and gives their reason lines alone: a rule with *Notifications* off that matched the same message still has its actions carried out, but it is not named. The member is the message's author, by their display name. The message is quoted with its line breaks, cut after 300 characters with `...`, and a message without text shows as `_(no text)_`. `messaged the member privately` is named whether the message reached the member or not (US-F6).
 - **US-D3.** As an owner, when a member's message matches only rules with *Notifications* off, the bot carries out the actions of those with *Actions* on and does not tell me.
 - **US-D4.** As an owner, when a member's message matches a rule with *Actions* off and *Notifications* on, the bot does nothing for it in the group and tells me what it would have done, in the form of US-D2 with `🛡 I would moderate the message in **Crypto Chat**.`, and the reason line of the rule marked after its name: `- **Flood** _(off)_: author sent 12 messages in 1 min`.
 
@@ -178,7 +178,7 @@ What the bot checks in a moderated group, and what it tells the owner of what it
   If it's a false positive, please [file an issue](https://github.com/ed-asriyan/simplex-chat-group-moderator/issues/new?template=moderation-rule-bug.yml).
   ```
 
-  The actions are named as in US-D2 (`set the member as observer for 60 minutes`, `kicked the member`, `kicked the member and deleted all their messages`, `kicked the member and blocked them from rejoining for 24 hours`, `kicked the member, deleted all their messages and blocked them from rejoining for 24 hours`, `… forever`), and the reason lines too; a rule with no condition gives `everyone who joins` (`- **Quarantine newcomers**: everyone who joins`).
+  The actions are named as in US-D2 (`set the member as observer for 60 minutes`, `kicked the member`, `kicked the member and deleted all their messages`, `kicked the member and blocked them from rejoining for 24 hours`, `kicked the member, deleted all their messages and blocked them from rejoining for 24 hours`, or `forever`), and the reason lines too; a rule with no condition gives `everyone who joins` (`- **Quarantine newcomers**: everyone who joins`).
 - **US-D6c.** As an owner, when Bob joins Crypto Chat and the rule *Spam names* that matches has *Notifications* off, the bot acts and does not tell me.
 - **US-D6d.** As an owner, when Bob joins Crypto Chat and the rule *Spam names* that matches has *Actions* off and *Notifications* on, the bot does nothing in the group and tells me `🛡 I would kick the member when they joined **Crypto Chat**.`, with the reason line `- **Spam names** _(off)_: name contains word: 'casino'`.
 ### The chat with admins
@@ -341,29 +341,32 @@ What a rule that matches does to the member: each action, as the owner adds it i
 ### Kick the member
 - **US-F3.** As an owner, when I add **🚪 Kick the member** to a rule, I see *Also delete every message the member has ever sent in this group*, off, and *Block them from rejoining by the group's link*, *No*, out of *No*, *For a time (hours)* and *Forever*.
 
-  A configuration without the field reads as *No*.
+  A configuration that says nothing of the block reads as *No*.
 - **US-F3b.** As an owner, when a rule with **🚪 Kick the member** matches, the member — the message's author, or the person who joined — is removed from the group.
 
   Without *Also delete every message the member has ever sent in this group* a message stays unless the rule also moderates it. With *Block them from rejoining by the group's link* on *No*, the member can join again by the group's link at once. It needs the owner role.
 - **US-F3c.** As an owner, when a rule with **🚪 Kick the member** and *Also delete every message the member has ever sent in this group* on matches, every message the member has sent in the group goes too, the checked one included.
 - **US-F3d.** As an owner, when I choose *For a time (hours)* in *Block them from rejoining by the group's link*, a number shows beside it, 24 (1 to 87600, 10 years).
+
+  With *No* and *Forever* there is no number.
 - **US-F3e.** As a member of Crypto Chat, when a rule with **🚪 Kick the member** and *Block them from rejoining by the group's link* for 24 hours matches me, I am removed from the group, and my app does not tell me so.
 
-  The others in the group see no event of it either, unless their SimpleX app is older than 7.2: that one shows the removal.
-- **US-F3f.** As a person kicked from Crypto Chat with a block of 24 hours, when I open the group's link I had joined by before the block is over, my app does not join and shows *Not allowed*, with `Blocked by the admins of this group until …` and the block's end.
+  A block forever is as silent. The others in the group see no event of it either, unless their SimpleX app is older than 7.2: that one shows the removal.
+- **US-F3f.** As a person kicked from Crypto Chat at 10:20 on 1 January 2027 with a block of 24 hours, when I open, an hour later, the group's link I had joined by, my app does not join and shows *Not allowed*, with `Blocked by the admins of this group until 2 Jan 2027, 11:00.`
 
-  The block ends on a whole hour, the first one at or after its time: 24 hours from 10:20 end at 11:00 the next day. My own app keeps it, for that link only: another link to the group, an invitation from a member, or SimpleX on another device still lets me in. Someone who had joined by a member's invitation, not by a link, is kicked without anything to block.
+  The block ends on a whole hour, the first one at or after its time, and my app writes the date the way my device does. My own app keeps it, for that link only: another link to the group, an invitation from a member, or SimpleX on another device still lets me in.
 - **US-F3g.** As a person kicked from Crypto Chat with a block of 24 hours, when I open the group's link after the block is over, I join the group again.
 - **US-F3h.** As an owner, when a rule with **🚪 Kick the member** and *Block them from rejoining by the group's link* for 24 hours matches a member whose SimpleX app is older than 7.2, which cannot be blocked, the bot kicks them without the block, and the notification names only what was done: `kicked the member`.
 
   The same goes for a block forever.
 - **US-F3i.** As a person kicked from Crypto Chat by a rule with *Block them from rejoining by the group's link* on *Forever*, when I open the group's link I had joined by, however much later, my app does not join and shows *Not allowed*, with `Blocked by the admins of this group.`
 
-  The bot cannot lift a block: only another link or an invitation lets me in (US-F3f).
+  The bot cannot lift a block. It holds for that link in that app only, as in US-F3f.
+- **US-F3j.** As a member who joined Crypto Chat by another member's invitation, not by a link, when a rule with **🚪 Kick the member** and *Block them from rejoining by the group's link* for 24 hours matches me, I am removed from the group, and nothing is blocked: the group's link still lets me in.
 ### Actions that overlap
 - **US-F4.** As an owner, when several matched rules, or one rule, call for actions that overlap, the bot does each thing once, dropping an action another one already covers and running the rest in the order private message to the member, observer, moderate, kick.
 
-  A kick that deletes every message covers *Moderate the message*; several kicks are one, which deletes every message if any of them does and blocks for the longest of their times, *Forever* being longer than any; a longer observer time covers a shorter one; a private message to the member covers another one, so the member gets only the first matched rule's message. The private message goes first, while the member can still get it.
+  A kick that deletes every message covers *Moderate the message*; several kicks are one, which deletes every message if any of them does and blocks for the longest of their times, *Forever* being longer than any, so a kick covers another one that neither deletes more nor blocks for longer; a longer observer time covers a shorter one; a private message to the member covers another one, so the member gets only the first matched rule's message. The private message goes first, while the member can still get it.
 - **US-F4b.** As an owner, when I save a configuration whose rules call for actions that overlap, the bot merges them the same way (US-F4).
 ### Send the member a private message
 - **US-F5.** As an owner, when I add **✉️ Send the member a private message** to a rule for *💬 When someone sends a message*, I see *Message*, several lines of up to 1000 characters, empty.
