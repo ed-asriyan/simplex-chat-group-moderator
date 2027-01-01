@@ -148,6 +148,7 @@ All are written for the editor, in plain HTML and CSS, with no kit. What a condi
 - **A rule in the list** is its grip, its name with what it does under it, its switch and its ⋯. One that is off is pale. A tag beside it says what differs from the usual: *Notify only*, *Silent*, *Off*, *Incomplete*.
 - **A condition or an action** is a card with its emoji and title, its fields under it; folded, it shows its settings in one line.
 - **A choice of two or three** is a row of segments, all in sight; on a phone they stand under each other, but for *On* and *Off*.
+- **A choice that can also be a number** is a drop-down list instead, whatever its length; once the number is chosen, it is typed beside the list.
 - **A list of entries** is chips, each with its ✕; a long one has a filter and scrolls in its frame.
 - **Dialogs** have a head with the title, a body that scrolls and a foot with the buttons, the main one last. On a phone, one that is worked in is a sheet from the bottom edge; the changes before they are sent stay a dialog in the middle.
 - **Alerts** stand above what they are about, in the soft ground of their colour. What was done is said in a toast.

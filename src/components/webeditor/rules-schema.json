@@ -150,6 +150,28 @@
                             "format": "checkbox",
                             "default": false,
                             "description": "Deletes the member's whole history in this group, the message that triggered the rule included. Left off, they leave and their messages stay."
+                        },
+                        "block_rejoining": {
+                            "title": "Block them from rejoining by the group's link",
+                            "description": "Keeps the kicked member from joining again by the group's link they had joined by, for a time or forever. A time ends on a whole hour, the first one at or after it. Their own SimpleX app keeps the block, for that link only: another link, an invitation from a member or another device still lets them in. With a block they are not told they were removed. An app older than 7.2 cannot be blocked: such a member is kicked without it. The bot cannot lift a block.",
+                            "oneOf": [
+                                {
+                                    "const": "off",
+                                    "title": "No"
+                                },
+                                {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 87600,
+                                    "default": 24,
+                                    "title": "For a time (hours)"
+                                },
+                                {
+                                    "const": "forever",
+                                    "title": "Forever"
+                                }
+                            ],
+                            "default": "off"
                         }
                     },
                     "options": {
@@ -2244,7 +2266,8 @@
                     "actions": [
                         {
                             "type": "KickAuthor",
-                            "delete_all_messages": true
+                            "delete_all_messages": true,
+                            "block_rejoining": "off"
                         }
                     ],
                     "condition": {
@@ -2262,7 +2285,8 @@
                     "actions": [
                         {
                             "type": "KickAuthor",
-                            "delete_all_messages": true
+                            "delete_all_messages": true,
+                            "block_rejoining": "off"
                         }
                     ],
                     "condition": {

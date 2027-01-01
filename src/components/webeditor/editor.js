@@ -182,6 +182,8 @@ function fieldOf(key, pr) {
         minLength: pr.items ? pr.items.minLength : pr.minLength,
         choices: branches.filter((b) => "const" in b).map((b) => ({ v: b.const, t: b.title || String(b.const), o: b.options || {} })),
         num,
+        /* Where the number stands among the choices: as the schema lists them. */
+        numAt: branches.indexOf(num),
         missing: (pr.options && pr.options.missing) || (pr.title || key).toLowerCase(),
         unit: (num && num.options && num.options.unit) || "",
         def: defaultOf(pr),
@@ -630,9 +632,10 @@ function fieldsHtml(fields, value, path) {
 
             if (f.kind === "choice") {
                 const own = typeof v === "number";
+                const options = f.choices.map((c, i) => `<option value="${i}" ${v === c.v ? "selected" : ""}>${esc(c.t)}</option>`);
+                if (f.num) options.splice(f.numAt, 0, `<option value="n" ${own ? "selected" : ""}>${esc(f.num.title || "Custom")}</option>`);
                 return `<div class="field">${label}<div class="joined"><select id="${id}"${desc} data-op="choice" ${data}>
-          ${f.choices.map((c, i) => `<option value="${i}" ${v === c.v ? "selected" : ""}>${esc(c.t)}</option>`).join("")}
-          ${f.num ? `<option value="n" ${own ? "selected" : ""}>${esc(f.num.title || "Custom")}</option>` : ""}</select>
+          ${options.join("")}</select>
           ${own ? `<input type="number" id="${id}-n" value="${esc(v)}" aria-label="${esc(f.label)}: ${esc(f.num.title || "value")}"
             ${f.min != null ? `min="${f.min}"` : ""} ${f.max != null ? `max="${f.max}"` : ""} data-op="num" ${data}>` : ""}</div>${hint}</div>`;
             }
@@ -1626,7 +1629,13 @@ async function start() {
             if (!Array.isArray(rules) || read.errors) throw new Error((read.errors || ["no rules"]).join(" "));
             /* Every rule names its trigger, so a link that leaves the default
                out compares equal to one that writes it. */
-            st.rules = rules.map((r) => ({ ...r, trigger: triggerOf(r).v }));
+            /* So does every action every field: one the link leaves out reads
+               as its default. */
+            st.rules = rules.map((r) => ({
+                ...r,
+                trigger: triggerOf(r).v,
+                ...(r.actions && { actions: r.actions.map((a) => ({ ...fresh(act(a.type)), ...a })) }),
+            }));
             st.settings = read.settings;
         } catch (err) {
             console.warn("Could not read the settings in the link:", err);
