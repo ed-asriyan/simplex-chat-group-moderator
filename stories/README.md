@@ -363,6 +363,8 @@ What a rule that matches does to the member: each action, as the owner adds it i
 
   The bot cannot lift a block. It holds for that link in that app only, as in US-F3f.
 - **US-F3j.** As a member who joined Crypto Chat by another member's invitation, not by a link, when a rule with **🚪 Kick the member** and *Block them from rejoining by the group's link* for 24 hours matches me, I am removed from the group, and nothing is blocked: the group's link still lets me in.
+
+  The bot cannot tell how I had joined, so the owner's notification names the block all the same: `kicked the member and blocked them from rejoining for 24 hours`.
 ### Actions that overlap
 - **US-F4.** As an owner, when several matched rules, or one rule, call for actions that overlap, the bot does each thing once, dropping an action another one already covers and running the rest in the order private message to the member, observer, moderate, kick.
 
