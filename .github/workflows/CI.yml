@@ -59,7 +59,7 @@ jobs:
 
       - name: Save the images
         run: |
-          images="$(docker compose $E2E config --images | grep -e '^simplex-chat-moderator-bot/') $(docker compose $DEV config --images | grep -e '-test$' || true)"
+          images="$(docker compose $E2E config --images | grep -e 'simplex-chat-moderator-bot/') $(docker compose $DEV config --images | grep -e '-test$' || true)"
           docker save $images | gzip -1 > images.tar.gz
 
       - name: Upload the images

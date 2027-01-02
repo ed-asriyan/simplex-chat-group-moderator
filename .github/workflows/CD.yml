@@ -18,20 +18,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    uses: ed-asriyan/remote-docker-compose-deploy/.github/workflows/build.yml@v1
-    with:
-      compose-file: docker-compose.yml
+  # The published images are rolled out from another repository, every night or by hand.
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
-  deploy:
-    needs: build
-    uses: ed-asriyan/remote-docker-compose-deploy/.github/workflows/deploy.yml@v1
-    with:
-      compose-file: docker-compose.yml
-    secrets:
-      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
-      SSH_HOST: ${{ secrets.SSH_HOST }}
-      # Written as the .env beside docker-compose.yml, which hands it to the bot.
-      ENV_FILE: |
-        OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
+      - name: Build and publish the images
+        uses: ed-asriyan/remote-docker-compose-deploy@v2
+        with:
+          compose-file: docker-compose.yml
+          token: ${{ github.token }}

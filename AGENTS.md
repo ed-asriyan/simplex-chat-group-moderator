@@ -42,4 +42,4 @@ The schema is `storage`'s own, changed by migrations in `src/components/storage/
 - Keep tests in separate files (e.g. `#[cfg(test)] mod tests;` pointing to `<module_name>/tests.rs` or `<module_dir>/tests.rs`), never inline in implementation files.
 
 ## Deployment
-Every commit to `master` is the release: CI/CD builds and deploys the **bot** to production and publishes the `src/components/webeditor/` folder to **GitHub Pages**. There is no separate release step — merging to `master` ships to production. This is why a migration counts as released (and therefore frozen) the moment it lands on `master`.
+Every commit to `master` is the release: CD builds the images of the **bot** and publishes them in the GitHub Container Registry, from which production is updated every night or by hand, and publishes the `src/components/webeditor/` folder to **GitHub Pages**. There is no separate release step — merging to `master` ships to production. This is why a migration counts as released (and therefore frozen) the moment it lands on `master`.
