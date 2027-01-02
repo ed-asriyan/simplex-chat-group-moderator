@@ -1,3 +1,4 @@
+# Production. CD publishes the images. The bot's data is in ./data next to this file.
 name: simplex-chat-moderator-bot-production
 
 services:
@@ -5,12 +6,12 @@ services:
     build:
       context: .
       target: smp-client
-    image: simplex-chat-moderator-bot/smp-client:${TAG:-latest}
+    image: ghcr.io/ed-asriyan/simplex-chat-moderator-bot/smp-client:${TAG:-latest}
     environment:
       - PORT=5225
       - DB=/opt/simplex-chat-moderator-bot/simplex-chat/db
     volumes:
-      - /opt/simplex-chat-moderator-bot:/opt/simplex-chat-moderator-bot
+      - ./data:/opt/simplex-chat-moderator-bot
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "5225"]
       interval: 3s
@@ -22,13 +23,13 @@ services:
     build:
       context: .
       target: bot
-    image: simplex-chat-moderator-bot/bot:${TAG:-latest}
+    image: ghcr.io/ed-asriyan/simplex-chat-moderator-bot/bot:${TAG:-latest}
     depends_on:
       smp-client:
         condition: service_healthy
     network_mode: "service:smp-client"
     volumes:
-      - /opt/simplex-chat-moderator-bot:/opt/simplex-chat-moderator-bot
+      - ./data:/opt/simplex-chat-moderator-bot
     environment:
       - SIMPLEX_WS_URI=ws://localhost:5225
       - WEBEDITOR_BASE_URL=https://ed-asriyan.github.io/simplex-chat-group-moderator
